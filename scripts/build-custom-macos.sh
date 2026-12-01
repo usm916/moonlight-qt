@@ -29,16 +29,15 @@ mkdir -p "$results"
 git submodule sync --recursive
 git submodule update --init --recursive
 common_commit="$(git -C moonlight-common-c/moonlight-common-c rev-parse HEAD)"
-if [[ "$common_commit" != ae67fe009386d536569fecc34ba156d581309b54 ]]; then
+pinned_common="$(git ls-files --stage moonlight-common-c/moonlight-common-c | awk '{print $2}')"
+if [[ "$common_commit" != "$pinned_common" ]]; then
     echo "Unexpected common-C revision: $common_commit" >&2
     exit 1
 fi
-if [[ ! -d libs/mac ]]; then
+if [[ ! -f libs/mac/lib/libSDL2.dylib ]]; then
     python3 setup-deps.py
 fi
-export DYLD_LIBRARY_PATH="$root/libs/mac/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
-export QT_QPA_PLATFORM=offscreen
-export QT_QUICK_BACKEND=software
+
 native_arch="$(uname -m)"
 
 xcrun clang -Wall -Wextra -I "$root/moonlight-common-c/moonlight-common-c/src" \
@@ -52,6 +51,8 @@ run_qt_test() {
     local directory="$build/tests-$project-debug"
     mkdir -p "$directory"
     (
+        export DYLD_LIBRARY_PATH="$root/libs/mac/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
+        export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
         cd "$directory"
         "$qmake_bin" "$root/tests/custom/$project.pro" CONFIG+=debug CONFIG-=release \
             "QMAKE_APPLE_DEVICE_ARCHS=$native_arch"
@@ -73,25 +74,42 @@ if [[ "${1:-}" == --tests-only ]]; then
     exit 0
 fi
 
+qt_lib_dir="$("$qmake_bin" -query QT_INSTALL_LIBS)"
+qt_core="$qt_lib_dir/QtCore.framework/Versions/A/QtCore"
+qt_archs="$(lipo -archs "$qt_core")"
+if [[ " $qt_archs " == *" arm64 "* && " $qt_archs " == *" x86_64 "* ]]; then
+    archs="x86_64 arm64"
+    artifact_arch=universal
+elif [[ " $qt_archs " == *" $native_arch "* ]]; then
+    archs="$native_arch"
+    artifact_arch="$native_arch"
+else
+    echo "The Qt SDK does not support $native_arch: $qt_archs" >&2
+    exit 1
+fi
+
 mkdir -p "$build/app-build" "$build/distribution"
 (
     cd "$build/app-build"
-    "$qmake_bin" "$root/moonlight-qt.pro" 'QMAKE_APPLE_DEVICE_ARCHS=x86_64 arm64'
+    "$qmake_bin" "$root/moonlight-qt.pro" "QMAKE_APPLE_DEVICE_ARCHS=$archs"
     make -j "$jobs" release
 )
-app="$build/app-build/app/Moonlight.app"
+stage="$(mktemp -d "$build/stage.XXXXXX")"
+trap 'rm -rf "$stage"' EXIT
+app="$stage/Moonlight.app"
+ditto "$build/app-build/app/Moonlight.app" "$app"
 qt_bin_dir="$("$qmake_bin" -query QT_INSTALL_BINS)"
-"$qt_bin_dir/macdeployqt" "$app" "-qmldir=$root/app/gui" -appstore-compliant
+"$qt_bin_dir/macdeployqt" "$app" "-qmldir=$root/app/gui" "-libpath=$root/libs/mac/lib" -appstore-compliant -no-codesign
 # An ad-hoc signature permits local testing; Apple notarization needs the owner's identity.
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict "$app"
-archive="$build/distribution/Moonlight-custom-macos-universal.zip"
+archive="$build/distribution/Moonlight-custom-macos-$artifact_arch.zip"
 ditto -c -k --sequesterRsrc --keepParent "$app" "$archive"
 (
     cd "$build/distribution"
     shasum -a 256 "$(basename "$archive")" > SHA256SUMS
-    printf 'client_commit=%s\ncommon_commit=%s\nqt_version=%s\n' \
+    printf 'client_commit=%s\ncommon_commit=%s\nqt_version=%s\narchitectures=%s\n' \
         "$(git -C "$root" rev-parse HEAD)" "$common_commit" \
-        "$("$qmake_bin" -query QT_VERSION)" > build-info.txt
+        "$("$qmake_bin" -query QT_VERSION)" "$archs" > build-info.txt
 )
 echo "Mac application: $archive"

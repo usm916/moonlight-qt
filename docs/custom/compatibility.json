@@ -4,7 +4,7 @@
   "host_repository": "https://github.com/usm916/Sunshine.git",
   "host_branch": "codex/windows-viewport-pointer-20261201",
   "common_repository": "https://github.com/usm916/moonlight-common-c.git",
-  "common_commit": "ae67fe009386d536569fecc34ba156d581309b54",
+  "common_commit": "15a7373a75e29e1a5dd970b01b9d892466eaedcb",
   "common_code_base": "f900dd4767759c7b9d0e93bcea666b55c69ea62f",
   "clipboard_status": "experimental_implemented",
   "native_build_status": "passed_windows_x64_release",
@@ -13,7 +13,7 @@
     "protocol_passed",
     "client_lifecycle_passed"
   ],
-  "macos_build_status": "not_run",
+  "macos_build_status": "passed_arm64_release",
   "macos_end_to_end_status": "not_run",
   "development_guide": "docs/custom/mac-development.md",
   "last_reviewed": "2026-12-01",
@@ -32,9 +32,33 @@
   "pc_list_resolution_status": "implemented_windows_tests_passed",
   "host_resolution_assertions": "passed_debug",
   "verified_distribution_exe_sha256": "ca6047f08e0b65499e4657b0c438374c211f929a3dfcbe4d5b997f951e81c9d0",
-  "macos_update_branch": "codex/macos-client-sync-20261201",
+  "macos_update_branch": "codex/macos-client-integrated-20261201",
   "macos_update_guide": "docs/custom/mac-client-update-20261201.md",
   "macos_build_script": "scripts/build-custom-macos.sh",
   "macos_ci_workflow": ".github/workflows/build.yml (existing macOS job and generate-dmg.sh test hook)",
-  "macos_optional_workflow_example": "docs/custom/custom-macos-workflow.yml.example"
+  "macos_optional_workflow_example": "docs/custom/custom-macos-workflow.yml.example",
+  "common_upstream_commit": "94c65fd364d17b223f00a8763c9a5d94a66cb8dd",
+  "previous_windows_validation_common_commit": "ae67fe009386d536569fecc34ba156d581309b54",
+  "windows_build_status_current_common": "not_run",
+  "macos_host_branch": "codex/macos-upstream-20261114",
+  "validation_2026_11_24": {
+    "platform": "macOS arm64",
+    "sdk": "macOS 27.2",
+    "minimum_packaged_macos": "26.0",
+    "qt": "6.12.0",
+    "build": "passed",
+    "clipboard_protocol_test": "passed",
+    "clipboard_lifecycle_test": "passed",
+    "end_to_end": "not_run"
+  },
+  "validation_2026_12_01_macos": {
+    "os": "26.7.3",
+    "architecture": "arm64",
+    "qt": "6.12.0",
+    "qt_test_cases": 41,
+    "clipboard_protocol_test": "passed",
+    "clipboard_lifecycle_test": "passed",
+    "host_resolution_assertions": "passed_debug",
+    "bundle_dependencies": "passed"
+  }
 }

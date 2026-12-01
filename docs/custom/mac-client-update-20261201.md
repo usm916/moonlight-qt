@@ -2,6 +2,14 @@
 
 取得先は [usm916/moonlight-qt の codex/macos-client-sync-20261201](https://github.com/usm916/moonlight-qt/tree/codex/macos-client-sync-20261201)。Windowsで統合・検証したソース全体を含むMac向け作業開始ブランチ。差分パッチだけをもう一度適用する必要はない。GitHubの既定ブランチ `master` と統合用 `custom/main` はこの共有では変更しない。
 
+## Mac統合版
+
+Windowsの `88e5399e` を基点に、Mac統合版 `codex/macos-client-integrated-20261201` を作成した。Macの現行Sunshineと共通の `15a7373a75e29e1a5dd970b01b9d892466eaedcb` を固定し、Clipboard v1を引き継ぐ。Windowsで検証した時点の固定値は `ae67fe009386d536569fecc34ba156d581309b54`。
+
+`scripts/build-custom-macos.sh` で、インストール済みのQt SDKに合わせて配布アーキテクチャを決める。Homebrew Qt 6.12.0を使ったApple Silicon用の出力は `cmake-build-macos-custom-release/distribution/Moonlight-custom-macos-arm64.zip`。対象はmacOS 26以降。universal対応のQt SDKと依存ライブラリがある環境ではuniversal ZIPを作成する。ZIPはMoonlight.appのみを含み、従来と同じバンドルIDとQSettingsの識別子を使う。
+
+macOS 26.7.3のApple SiliconでQtTest 41件、解像度のDebug検査、Clipboardの共通C・ライフサイクル検査、署名と同梱ライブラリの検査が通った。実機での検証項目は下の手順を参照。
+
 ## 含まれる更新
 
 - PCフォルダの作成・名前変更・削除、PC移動、階層移動と最後のフォルダの復元、無彩色アイコン。
@@ -34,7 +42,7 @@ git submodule update --init --recursive
 
 既存のMac独自変更が別コミットにある場合は、この作業ブランチへ必要なコミットをcherry-pickする。元パッチは取り込み済みなので二重適用しない。`git reset --hard` で手元の変更を消さない。
 
-共通Cは `ae67fe009386d536569fecc34ba156d581309b54` に固定。`git submodule update --remote` は使わない。
+Windows側の取得元では共通Cを `ae67fe009386d536569fecc34ba156d581309b54` に固定している。Mac統合版の固定値は上記を参照。`git submodule update --remote` は使わない。
 
 ## Macでのビルドと検査
 
@@ -46,7 +54,7 @@ export PATH="$HOME/Qt/6.11.2/macos/bin:$PATH"
 JOBS=4 bash scripts/build-custom-macos.sh
 ```
 
-スクリプトは取得済みsubmoduleの固定値を確認し、未配置なら上流v19のMac依存を取得する。共通C Clipboard、DebugのClipboardライフサイクル、フォルダ・実QML一覧、カーソル、別プロセス、PC別解像度保存を検査してからuniversalアプリを作る。テストだけの場合は `bash scripts/build-custom-macos.sh --tests-only`。
+スクリプトは取得済みsubmoduleの固定値を確認し、未配置なら上流v19のMac依存を取得する。共通C Clipboard、DebugのClipboardライフサイクル、フォルダ・実QML一覧、カーソル、別プロセス、PC別解像度保存を検査してから選択したアーキテクチャのアプリを作る。テストだけの場合は `bash scripts/build-custom-macos.sh --tests-only`。
 
 - アプリ: `cmake-build-macos-custom-release/app-build/app/Moonlight.app`
 - 配布ZIP: `cmake-build-macos-custom-release/distribution/Moonlight-custom-macos-universal.zip`
