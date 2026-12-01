@@ -1,0 +1,34 @@
+{
+  "date": "2026-12-01",
+  "scope": "Previously built Windows test binaries rerun; documentation publication does not rebuild or replace the deployed client.",
+  "last_release_build_date": "2026-11-08",
+  "toolchain": "Qt 6.11.1 / MSVC 2022 / Windows x64",
+  "product_version": "6.2.0.0",
+  "verified_distribution_exe_sha256": "cccb6d2a6d01f4000c12e573ba7f0b27204f9f9849eaf2d395ac893a6b72d384",
+  "native_tests": {
+    "host_folders": 20,
+    "cursor": 6,
+    "separate_processes": 11,
+    "failed": 0,
+    "skipped": 0
+  },
+  "clipboard_protocol": "passed",
+  "clipboard_lifecycle_debug": "passed",
+  "viewport_pointer": "not_implemented_client",
+  "macos": "not_verified",
+  "legacy_two_process_streaming": {
+    "date": "2026-11-08",
+    "scope": "Two local processes using one existing pairing, not two separately paired physical devices.",
+    "requested_fps": [
+      30,
+      60
+    ],
+    "observed_incoming_fps": [
+      12.48,
+      12.52
+    ],
+    "video_received_and_decoded": true,
+    "strict_independent_fps_verified": false,
+    "new_viewport_extension_used": false
+  }
+}

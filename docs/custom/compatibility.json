@@ -2,7 +2,7 @@
   "schema_version": 1,
   "client_upstream_base": "a57e947d7185fd01384f6973df4df59ae2968d01",
   "host_repository": "https://github.com/usm916/Sunshine.git",
-  "host_branch": "custom/main",
+  "host_branch": "codex/windows-viewport-pointer-20261201",
   "common_repository": "https://github.com/usm916/moonlight-common-c.git",
   "common_commit": "ae67fe009386d536569fecc34ba156d581309b54",
   "common_code_base": "f900dd4767759c7b9d0e93bcea666b55c69ea62f",
@@ -15,5 +15,18 @@
   ],
   "macos_build_status": "not_run",
   "macos_end_to_end_status": "not_run",
-  "development_guide": "docs/custom/mac-development.md"
+  "development_guide": "docs/custom/mac-development.md",
+  "last_reviewed": "2026-12-01",
+  "publication_branch": "codex/host-folders",
+  "publication_summary": "docs/custom/windows-custom-status-20261201.md",
+  "windows_last_release_build": "2026-11-08",
+  "windows_last_test_run": "2026-12-01",
+  "windows_custom_tests": {
+    "host_folders": 20,
+    "cursor": 6,
+    "separate_processes": 11
+  },
+  "viewport_pointer_status": "not_implemented_client",
+  "host_folders_status": "implemented_windows_verified",
+  "separate_process_status": "implemented_windows_verified"
 }

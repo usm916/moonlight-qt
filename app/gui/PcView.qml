@@ -2,7 +2,9 @@ import QtQuick 2.9
 import QtQuick.Controls 2.2
 import QtQuick.Layouts 1.3
 
+import InstanceLauncher 1.0
 import ComputerModel 1.0
+import HostFolderModel 1.0
 
 import ComputerManager 1.0
 import StreamingPreferences 1.0
@@ -12,13 +14,39 @@ import SdlGamepadKeyNavigation 1.0
 CenteredGridView {
     property ComputerModel computerModel : createModel()
 
+    readonly property bool canGoBack: folderModel.currentFolder !== ""
+    HostFolderModel {
+        id: folderModel
+        objectName: "folderModel"
+        sourceModel: computerModel
+        onSaveFailed: {
+            errorDialog.text = qsTr("Unable to save folders. Check that your settings location is writable.")
+            errorDialog.helpText = ""
+            errorDialog.open()
+        }
+    }
+
+    function goBack() { return folderModel.goBack() }
+    function newFolder() {
+        folderNameDialog.folderId = ""
+        folderNameDialog.parentId = folderModel.currentFolder
+        folderNameEdit.text = ""
+        folderNameDialog.open()
+    }
+    function openApps(uuid, name, allApps) {
+        if (computerModel.indexForUuid(uuid) < 0) return
+        var component = Qt.createComponent("AppView.qml")
+        var view = component.createObject(stackView, {"computerUuid": uuid, "objectName": name, "showHiddenGames": allApps})
+        stackView.push(view)
+    }
+
     id: pcGrid
     focus: true
     activeFocusOnTab: true
     topMargin: 20
     bottomMargin: 5
     cellWidth: 310; cellHeight: 330;
-    objectName: qsTr("Computers")
+    objectName: folderModel.currentPath ? qsTr("Computers") + " / " + folderModel.currentPath : qsTr("Computers")
 
     Component.onCompleted: {
         // Don't show any highlighted item until interacting with them.
@@ -75,7 +103,7 @@ CenteredGridView {
 
     function createModel()
     {
-        var model = Qt.createQmlObject('import ComputerModel 1.0; ComputerModel {}', parent, '')
+        var model = Qt.createQmlObject('import ComputerModel 1.0; ComputerModel {}', pcGrid, '')
         model.initialize(ComputerManager)
         model.pairingCompleted.connect(pairingComplete)
         model.connectionTestCompleted.connect(testConnectionDialog.connectionTestComplete)
@@ -89,14 +117,14 @@ CenteredGridView {
 
         BusyIndicator {
             id: searchSpinner
-            visible: StreamingPreferences.enableMdns
+            visible: !pcGrid.canGoBack && StreamingPreferences.enableMdns
             running: visible
         }
 
         Label {
             height: searchSpinner.height
             elide: Label.ElideRight
-            text: StreamingPreferences.enableMdns ? qsTr("Searching for compatible hosts on your local network...")
+            text: pcGrid.canGoBack ? qsTr("This folder is empty.") : StreamingPreferences.enableMdns ? qsTr("Searching for compatible hosts on your local network...")
                                                   : qsTr("Automatic PC discovery is disabled. Add your PC manually.")
             font.pointSize: 20
             verticalAlignment: Text.AlignVCenter
@@ -104,9 +132,10 @@ CenteredGridView {
         }
     }
 
-    model: computerModel
+    model: folderModel
 
     delegate: NavigableItemDelegate {
+        objectName: model.isFolder ? "folderTile" : "pcTile"
         width: 300; height: 320;
         grid: pcGrid
 
@@ -115,7 +144,7 @@ CenteredGridView {
         Image {
             id: pcIcon
             anchors.horizontalCenter: parent.horizontalCenter
-            source: "qrc:/res/desktop_windows-48px.svg"
+            source: model.isFolder ? "qrc:/res/folder.svg" : "qrc:/res/desktop_windows-48px.svg"
             sourceSize {
                 width: 200
                 height: 200
@@ -128,7 +157,7 @@ CenteredGridView {
             anchors.horizontalCenter: pcIcon.horizontalCenter
             anchors.verticalCenter: pcIcon.verticalCenter
             anchors.verticalCenterOffset: !model.online ? -18 : -16
-            visible: !model.statusUnknown && (!model.online || !model.paired)
+            visible: !model.isFolder && !model.statusUnknown && (!model.online || !model.paired)
             source: !model.online ? "qrc:/res/warning_FILL1_wght300_GRAD200_opsz24.svg" : "qrc:/res/baseline-lock-24px.svg"
             sourceSize {
                 width: !model.online ? 75 : 70
@@ -143,7 +172,7 @@ CenteredGridView {
             anchors.verticalCenterOffset: -15
             width: 75
             height: 75
-            visible: model.statusUnknown
+            visible: !model.isFolder && model.statusUnknown
             running: visible
         }
 
@@ -166,51 +195,104 @@ CenteredGridView {
             sourceComponent: NavigableMenu {
                 id: pcContextMenu
                 initiator: pcContextMenuLoader.parent
+                NavigableMenuItem {
+                    text: qsTr("Open Folder")
+                    visible: model.isFolder
+                    onTriggered: folderModel.openFolder(model.folderId)
+                }
+                NavigableMenuItem {
+                    text: qsTr("Rename Folder")
+                    visible: model.isFolder
+                    onTriggered: {
+                        folderNameDialog.folderId = model.folderId
+                        folderNameDialog.parentId = folderModel.currentFolder
+                        folderNameEdit.text = model.name
+                        folderNameDialog.open()
+                    }
+                }
+                NavigableMenuItem {
+                    text: qsTr("Delete Folder")
+                    visible: model.isFolder
+                    onTriggered: {
+                        deleteFolderDialog.folderId = model.folderId
+                        deleteFolderDialog.folderName = model.name
+                        deleteFolderDialog.open()
+                    }
+                }
+                NavigableMenuItem {
+                    text: qsTr("Move to Folder...")
+                    visible: !model.isFolder
+                    onTriggered: {
+                        movePcDialog.pcUuid = model.uuid
+                        moveDestination.currentIndex = 0
+                        movePcDialog.open()
+                    }
+                }
+                NavigableMenuItem {
+                    objectName: "openHostInNewWindow"
+                    text: qsTr("Open in New Window")
+                    ToolTip.text: qsTr("Uses a temporary copy of your settings. Changes apply to the new window only.")
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 1000
+                    visible: !model.isFolder && model.online && model.paired && model.serverSupported
+                    onTriggered: {
+                        var error = InstanceLauncher.openHost(model.uuid, model.name)
+                        if (error) {
+                            errorDialog.text = error
+                            errorDialog.helpText = ""
+                            errorDialog.open()
+                        }
+                    }
+                }
                 MenuItem {
                     text: qsTr("PC Status: %1").arg(model.online ? qsTr("Online") : qsTr("Offline"))
                     font.bold: true
                     enabled: false
+                    height: visible ? implicitHeight : 0
+                    visible: !model.isFolder
                 }
                 NavigableMenuItem {
                     text: qsTr("View All Apps")
                     onTriggered: {
-                        var component = Qt.createComponent("AppView.qml")
-                        var appView = component.createObject(stackView, {"computerIndex": index, "objectName": model.name, "showHiddenGames": true})
-                        stackView.push(appView)
+                        pcGrid.openApps(model.uuid, model.name, true)
                     }
-                    visible: model.online && model.paired
+                    visible: !model.isFolder && model.online && model.paired
                 }
                 NavigableMenuItem {
                     text: qsTr("Wake PC")
-                    onTriggered: computerModel.wakeComputer(index)
-                    visible: !model.online && model.wakeable
+                    onTriggered: computerModel.wakeComputer(computerModel.indexForUuid(model.uuid))
+                    visible: !model.isFolder && !model.online && model.wakeable
                 }
                 NavigableMenuItem {
                     text: qsTr("Test Network")
+                    visible: !model.isFolder
                     onTriggered: {
-                        computerModel.testConnectionForComputer(index)
+                        computerModel.testConnectionForComputer(computerModel.indexForUuid(model.uuid))
                         testConnectionDialog.open()
                     }
                 }
 
                 NavigableMenuItem {
                     text: qsTr("Rename PC")
+                    visible: !model.isFolder
                     onTriggered: {
-                        renamePcDialog.pcIndex = index
+                        renamePcDialog.pcUuid = model.uuid
                         renamePcDialog.originalName = model.name
                         renamePcDialog.open()
                     }
                 }
                 NavigableMenuItem {
                     text: qsTr("Delete PC")
+                    visible: !model.isFolder
                     onTriggered: {
-                        deletePcDialog.pcIndex = index
+                        deletePcDialog.pcUuid = model.uuid
                         deletePcDialog.pcName = model.name
                         deletePcDialog.open()
                     }
                 }
                 NavigableMenuItem {
                     text: qsTr("View Details")
+                    visible: !model.isFolder
                     onTriggered: {
                         showPcDetailsDialog.pcDetails = model.details
                         showPcDetailsDialog.open()
@@ -220,6 +302,10 @@ CenteredGridView {
         }
 
         onClicked: {
+            if (model.isFolder) {
+                folderModel.openFolder(model.folderId)
+                return
+            }
             if (model.online) {
                 if (!model.serverSupported) {
                     errorDialog.text = qsTr("The version of GeForce Experience on %1 is not supported by this build of Moonlight. You must update Moonlight to stream from %1.").arg(model.name)
@@ -228,15 +314,13 @@ CenteredGridView {
                 }
                 else if (model.paired) {
                     // go to game view
-                    var component = Qt.createComponent("AppView.qml")
-                    var appView = component.createObject(stackView, {"computerIndex": index, "objectName": model.name})
-                    stackView.push(appView)
+                    pcGrid.openApps(model.uuid, model.name, false)
                 }
                 else {
                     var pin = computerModel.generatePinString()
 
                     // Kick off pairing in the background
-                    computerModel.pairComputer(index, pin)
+                    computerModel.pairComputer(computerModel.indexForUuid(model.uuid), pin)
 
                     // Display the pairing dialog
                     pairDialog.pin = pin
@@ -274,7 +358,13 @@ CenteredGridView {
         }
 
         Keys.onDeletePressed: {
-            deletePcDialog.pcIndex = index
+            if (model.isFolder) {
+                deleteFolderDialog.folderId = model.folderId
+                deleteFolderDialog.folderName = model.name
+                deleteFolderDialog.open()
+                return
+            }
+            deletePcDialog.pcUuid = model.uuid
             deletePcDialog.pcName = model.name
             deletePcDialog.open()
         }
@@ -290,6 +380,7 @@ CenteredGridView {
 
     NavigableMessageDialog {
         id: pairDialog
+        objectName: "pairDialog"
         closePolicy: Popup.CloseOnEscape
 
         // don't allow edits to the rest of the window while open
@@ -304,19 +395,21 @@ CenteredGridView {
 
     NavigableMessageDialog {
         id: deletePcDialog
+        objectName: "deletePcDialog"
         // don't allow edits to the rest of the window while open
-        property int pcIndex : -1
+        property string pcUuid : ""
         property string pcName : ""
         text: qsTr("Are you sure you want to remove '%1'?").arg(pcName)
         standardButtons: Dialog.Yes | Dialog.No
 
         onAccepted: {
-            computerModel.deleteComputer(pcIndex)
+            computerModel.deleteComputer(computerModel.indexForUuid(pcUuid))
         }
     }
 
     NavigableMessageDialog {
         id: testConnectionDialog
+        objectName: "testConnectionDialog"
         closePolicy: Popup.CloseOnEscape
         standardButtons: Dialog.Ok
 
@@ -348,9 +441,10 @@ CenteredGridView {
 
     NavigableDialog {
         id: renamePcDialog
+        objectName: "renamePcDialog"
         property string label: qsTr("Enter the new name for this PC:")
         property string originalName
-        property int pcIndex : -1;
+        property string pcUuid : "";
 
         standardButtons: Dialog.Ok | Dialog.Cancel
 
@@ -365,7 +459,7 @@ CenteredGridView {
 
         onAccepted: {
             if (editText.text) {
-                computerModel.renameComputer(pcIndex, editText.text)
+                computerModel.renameComputer(computerModel.indexForUuid(pcUuid), editText.text)
             }
         }
 
@@ -377,6 +471,7 @@ CenteredGridView {
 
             TextField {
                 id: editText
+                objectName: "editText"
                 placeholderText: renamePcDialog.originalName
                 Layout.fillWidth: true
                 focus: true
@@ -398,6 +493,78 @@ CenteredGridView {
         text: showPcDetailsDialog.pcDetails
         imageSrc: "qrc:/res/baseline-help_outline-24px.svg"
         standardButtons: Dialog.Ok
+    }
+
+    NavigableDialog {
+        id: folderNameDialog
+        objectName: "folderNameDialog"
+        property string folderId: ""
+        property string parentId: ""
+        title: folderId ? qsTr("Rename Folder") : qsTr("New Folder")
+        width: Math.min(implicitWidth, pcGrid.width - 32)
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        onOpened: { folderNameEdit.forceActiveFocus(); folderNameEdit.selectAll() }
+        onAccepted: {
+            if (folderId) folderModel.renameFolder(folderId, folderNameEdit.text)
+            else folderModel.createFolder(folderNameEdit.text)
+        }
+        onAboutToShow: updateValidity()
+        function updateValidity() {
+            if (standardButton(Dialog.Ok))
+                standardButton(Dialog.Ok).enabled = folderModel.validName(folderNameEdit.text, parentId, folderId)
+        }
+        contentItem: ColumnLayout {
+            TextField {
+                id: folderNameEdit
+                objectName: "folderNameEdit"
+                Layout.preferredWidth: 320
+                Layout.fillWidth: true
+                placeholderText: qsTr("Folder name")
+                onTextChanged: folderNameDialog.updateValidity()
+                Keys.onReturnPressed: {
+                    if (folderModel.validName(text, folderNameDialog.parentId, folderNameDialog.folderId)) folderNameDialog.accept()
+                }
+                Keys.onEnterPressed: {
+                    if (folderModel.validName(text, folderNameDialog.parentId, folderNameDialog.folderId)) folderNameDialog.accept()
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: qsTr("Use a unique name without slashes or backslashes.")
+            }
+        }
+    }
+
+    NavigableMessageDialog {
+        id: deleteFolderDialog
+        objectName: "deleteFolderDialog"
+        property string folderId: ""
+        property string folderName: ""
+        text: qsTr("Delete folder '%1'? Its PCs and subfolders will move to the parent folder. PC registration and pairing will be kept.").arg(folderName)
+        standardButtons: Dialog.Yes | Dialog.No
+        onAccepted: folderModel.deleteFolder(folderId)
+    }
+
+    NavigableDialog {
+        id: movePcDialog
+        objectName: "movePcDialog"
+        property string pcUuid: ""
+        title: qsTr("Move PC to Folder")
+        width: Math.min(implicitWidth, pcGrid.width - 32)
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        onOpened: moveDestination.forceActiveFocus()
+        onAccepted: {
+            if (moveDestination.currentIndex >= 0)
+                folderModel.moveComputer(pcUuid, folderModel.destinations[moveDestination.currentIndex].folderId)
+        }
+        contentItem: ComboBox {
+            id: moveDestination
+            objectName: "moveDestination"
+            implicitWidth: 400
+            model: folderModel.destinations
+            textRole: "label"
+        }
     }
 
     ScrollBar.vertical: ScrollBar {}

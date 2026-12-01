@@ -194,8 +194,10 @@ SOURCES += \
     streaming/session.cpp \
     streaming/audio/audio.cpp \
     streaming/audio/renderers/sdlaud.cpp \
+    gui/hostfoldermodel.cpp \
     gui/computermodel.cpp \
     gui/appmodel.cpp \
+    gui/instancelauncher.cpp \
     streaming/bandwidth.cpp \
     streaming/streamutils.cpp \
     backend/autoupdatechecker.cpp \
@@ -232,8 +234,10 @@ HEADERS += \
     streaming/clipboardstate.h \
     streaming/audio/renderers/renderer.h \
     streaming/audio/renderers/sdl.h \
+    gui/hostfoldermodel.h \
     gui/computermodel.h \
     gui/appmodel.h \
+    gui/instancelauncher.h \
     streaming/video/decoder.h \
     streaming/bandwidth.h \
     streaming/streamutils.h \

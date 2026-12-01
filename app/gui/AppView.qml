@@ -7,7 +7,9 @@ import ComputerManager 1.0
 import SdlGamepadKeyNavigation 1.0
 
 CenteredGridView {
+    property string computerUuid: ""
     property int computerIndex
+    property bool computerAvailable: true
     property AppModel appModel : createModel()
     property bool activated
     property bool showHiddenGames
@@ -34,6 +36,10 @@ CenteredGridView {
     }
 
     StackView.onActivated: {
+        if (!computerAvailable) {
+            stackView.pop()
+            return
+        }
         appModel.computerLost.connect(computerLost)
         activated = true
 
@@ -57,14 +63,18 @@ CenteredGridView {
     }
 
     StackView.onDeactivating: {
-        appModel.computerLost.disconnect(computerLost)
+        if (activated) appModel.computerLost.disconnect(computerLost)
         activated = false
     }
 
     function createModel()
     {
-        var model = Qt.createQmlObject('import AppModel 1.0; AppModel {}', parent, '')
-        model.initialize(ComputerManager, computerIndex, showHiddenGames)
+        var model = Qt.createQmlObject('import AppModel 1.0; AppModel {}', appGrid, '')
+        if (computerUuid) {
+            computerAvailable = model.initializeByUuid(ComputerManager, computerUuid, showHiddenGames)
+        } else {
+            model.initialize(ComputerManager, computerIndex, showHiddenGames)
+        }
         return model
     }
 
@@ -300,6 +310,17 @@ CenteredGridView {
                     onTriggered: launchOrResumeSelectedApp(true)
                 }
                 NavigableMenuItem {
+                    objectName: "launchAppInNewWindow"
+                    text: model.running ? qsTr("Resume in New Window") : qsTr("Launch in New Window")
+                    onTriggered: {
+                        var error = appModel.launchAppInNewWindow(model.index)
+                        if (error) {
+                            instanceErrorDialog.text = error
+                            instanceErrorDialog.open()
+                        }
+                    }
+                }
+                NavigableMenuItem {
                     text: qsTr("Quit Game")
                     onTriggered: doQuitGame()
                     visible: model.running
@@ -372,6 +393,11 @@ CenteredGridView {
         }
 
         onAccepted: quitApp()
+    }
+
+    ErrorMessageDialog {
+        id: instanceErrorDialog
+        objectName: "instanceErrorDialog"
     }
 
     ScrollBar.vertical: ScrollBar {}

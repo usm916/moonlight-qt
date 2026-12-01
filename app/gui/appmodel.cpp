@@ -1,4 +1,5 @@
 #include "appmodel.h"
+#include "instancelauncher.h"
 
 AppModel::AppModel(QObject *parent)
     : QAbstractListModel(parent)
@@ -9,16 +10,39 @@ AppModel::AppModel(QObject *parent)
 
 void AppModel::initialize(ComputerManager* computerManager, int computerIndex, bool showHiddenGames)
 {
+    const auto computers = computerManager->getComputers();
+    if (computerIndex < 0 || computerIndex >= computers.size()) {
+        return;
+    }
+    initializeComputer(computerManager, computers[computerIndex], showHiddenGames);
+}
+
+void AppModel::initializeComputer(ComputerManager* computerManager, NvComputer* computer, bool showHiddenGames)
+{
     m_ComputerManager = computerManager;
+    m_Computer = computer;
     connect(m_ComputerManager, &ComputerManager::computerStateChanged,
             this, &AppModel::handleComputerStateChanged);
-
-    Q_ASSERT(computerIndex < m_ComputerManager->getComputers().count());
-    m_Computer = m_ComputerManager->getComputers().at(computerIndex);
     m_CurrentGameId = m_Computer->currentGameId;
     m_ShowHiddenGames = showHiddenGames;
-
     updateAppList(m_Computer->appList);
+}
+
+bool AppModel::initializeByUuid(ComputerManager* computerManager, QString uuid, bool showHiddenGames)
+{
+    if (uuid.isEmpty()) {
+        return false;
+    }
+    const auto computers = computerManager->getComputers();
+    for (auto computer : computers) {
+        QReadLocker lock(&computer->lock);
+        if (computer->uuid == uuid) {
+            lock.unlock();
+            initializeComputer(computerManager, computer, showHiddenGames);
+            return true;
+        }
+    }
+    return false;
 }
 
 int AppModel::getRunningAppId()
@@ -45,6 +69,15 @@ Session* AppModel::createSessionForApp(int appIndex)
     NvApp app = m_VisibleApps.at(appIndex);
 
     return new Session(m_Computer, app);
+}
+
+QString AppModel::launchAppInNewWindow(int appIndex)
+{
+    if (!m_Computer || appIndex < 0 || appIndex >= m_VisibleApps.size()) {
+        return tr("The selected application is no longer available.");
+    }
+    QReadLocker lock(&m_Computer->lock);
+    return InstanceLauncher::openStream(m_Computer->uuid, m_VisibleApps.at(appIndex).name);
 }
 
 int AppModel::getDirectLaunchAppIndex()

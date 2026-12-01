@@ -31,14 +31,49 @@ cl /nologo /W4 /I"$root\moonlight-common-c\moonlight-common-c\src" "$root\moonli
 if errorlevel 1 exit /b %errorlevel%
 clipboard-test.exe
 if errorlevel 1 exit /b %errorlevel%
-if not exist clipboard-state mkdir clipboard-state
-cd clipboard-state
-"$qmake" "$root\tests\custom\clipboard.pro" CONFIG+=release
+if not exist clipboard-state-debug mkdir clipboard-state-debug
+cd clipboard-state-debug
+"$qmake" "$root\tests\custom\clipboard.pro" CONFIG+=debug CONFIG-=release
 if errorlevel 1 exit /b %errorlevel%
 nmake /nologo
 if errorlevel 1 exit /b %errorlevel%
 clipboard-state-test.exe
-exit /b %errorlevel%
+if errorlevel 1 exit /b %errorlevel%
+cd ..
+if not exist host-folders mkdir host-folders
+cd host-folders
+"$qmake" "$root\tests\custom\hostfolders.pro" CONFIG+=debug CONFIG-=release
+if errorlevel 1 exit /b %errorlevel%
+nmake /nologo
+if errorlevel 1 exit /b %errorlevel%
+set "QT_QPA_FONTDIR=%WINDIR%\Fonts"
+host-folders-test.exe -platform offscreen -o results.txt,txt
+set "folder_test_result=%errorlevel%"
+type results.txt
+if not "%folder_test_result%"=="0" exit /b %folder_test_result%
+cd ..
+if not exist cursor-debug mkdir cursor-debug
+cd cursor-debug
+"$qmake" "$root\tests\custom\cursor.pro" CONFIG+=debug CONFIG-=release
+if errorlevel 1 exit /b %errorlevel%
+nmake /nologo
+if errorlevel 1 exit /b %errorlevel%
+set "PATH=$root\libs\windows\lib\x64;%PATH%"
+cursor-test.exe -o results.txt,txt
+set "cursor_test_result=%errorlevel%"
+type results.txt
+if not "%cursor_test_result%"=="0" exit /b %cursor_test_result%
+cd ..
+if not exist instances-debug mkdir instances-debug
+cd instances-debug
+"$qmake" "$root\tests\custom\instances.pro" CONFIG+=debug CONFIG-=release
+if errorlevel 1 exit /b %errorlevel%
+nmake /nologo
+if errorlevel 1 exit /b %errorlevel%
+instances-test.exe -o results.txt,txt
+set "instances_test_result=%errorlevel%"
+type results.txt
+exit /b %instances_test_result%
 "@
 $launcher = Join-Path $build 'build-custom.cmd'
 Set-Content -LiteralPath $launcher -Value $commands -Encoding ascii

@@ -16,6 +16,7 @@ class ComputerModel : public QAbstractListModel
         WakeableRole,
         StatusUnknownRole,
         ServerSupportedRole,
+        UuidRole,
         DetailsRole
     };
 
@@ -30,6 +31,14 @@ public:
     int rowCount(const QModelIndex &parent) const override;
 
     virtual QHash<int, QByteArray> roleNames() const override;
+
+    /**
+     * @brief Resolve a host UUID immediately before an operation.
+     *
+     * @param uuid Stable host identity.
+     * @return Current source row, or -1 if the host disappeared.
+     */
+    Q_INVOKABLE int indexForUuid(QString uuid) const;
 
     Q_INVOKABLE void deleteComputer(int computerIndex);
 

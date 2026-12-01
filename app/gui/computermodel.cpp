@@ -18,7 +18,7 @@ void ComputerModel::initialize(ComputerManager* computerManager)
 
 QVariant ComputerModel::data(const QModelIndex& index, int role) const
 {
-    if (!index.isValid()) {
+    if (!index.isValid() || index.row() < 0 || index.row() >= m_Computers.count()) {
         return QVariant();
     }
 
@@ -28,6 +28,8 @@ QVariant ComputerModel::data(const QModelIndex& index, int role) const
     QReadLocker lock(&computer->lock);
 
     switch (role) {
+    case UuidRole:
+        return computer->uuid;
     case NameRole:
         return computer->name;
     case OnlineRole:
@@ -102,6 +104,7 @@ QHash<int, QByteArray> ComputerModel::roleNames() const
 {
     QHash<int, QByteArray> names;
 
+    names[UuidRole] = "uuid";
     names[NameRole] = "name";
     names[OnlineRole] = "online";
     names[PairedRole] = "paired";
@@ -114,9 +117,25 @@ QHash<int, QByteArray> ComputerModel::roleNames() const
     return names;
 }
 
+int ComputerModel::indexForUuid(QString uuid) const
+{
+    if (uuid.isEmpty()) {
+        return -1;
+    }
+    for (int i = 0; i < m_Computers.count(); ++i) {
+        QReadLocker lock(&m_Computers[i]->lock);
+        if (m_Computers[i]->uuid == uuid) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 Session* ComputerModel::createSessionForCurrentGame(int computerIndex)
 {
-    Q_ASSERT(computerIndex < m_Computers.count());
+    if (computerIndex < 0 || computerIndex >= m_Computers.count()) {
+        return nullptr;
+    }
 
     NvComputer* computer = m_Computers[computerIndex];
 
@@ -136,7 +155,9 @@ Session* ComputerModel::createSessionForCurrentGame(int computerIndex)
 
 void ComputerModel::deleteComputer(int computerIndex)
 {
-    Q_ASSERT(computerIndex < m_Computers.count());
+    if (computerIndex < 0 || computerIndex >= m_Computers.count()) {
+        return;
+    }
 
     beginRemoveRows(QModelIndex(), computerIndex, computerIndex);
 
@@ -166,7 +187,9 @@ private:
 
 void ComputerModel::wakeComputer(int computerIndex)
 {
-    Q_ASSERT(computerIndex < m_Computers.count());
+    if (computerIndex < 0 || computerIndex >= m_Computers.count()) {
+        return;
+    }
 
     DeferredWakeHostTask* wakeTask = new DeferredWakeHostTask(m_Computers[computerIndex]);
     QThreadPool::globalInstance()->start(wakeTask);
@@ -174,7 +197,9 @@ void ComputerModel::wakeComputer(int computerIndex)
 
 void ComputerModel::renameComputer(int computerIndex, QString name)
 {
-    Q_ASSERT(computerIndex < m_Computers.count());
+    if (computerIndex < 0 || computerIndex >= m_Computers.count()) {
+        return;
+    }
 
     m_ComputerManager->renameHost(m_Computers[computerIndex], name);
 }
@@ -215,7 +240,9 @@ void ComputerModel::testConnectionForComputer(int)
 
 void ComputerModel::pairComputer(int computerIndex, QString pin)
 {
-    Q_ASSERT(computerIndex < m_Computers.count());
+    if (computerIndex < 0 || computerIndex >= m_Computers.count()) {
+        return;
+    }
 
     m_ComputerManager->pairHost(m_Computers[computerIndex], pin);
 }

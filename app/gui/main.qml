@@ -19,6 +19,7 @@ ApplicationWindow {
     property bool clearOnBack: false
 
     id: window
+    title: newWindowHostName ? newWindowHostName + " - Moonlight (temporary settings)" : "Moonlight"
     width: 1280
     height: 600
 
@@ -101,6 +102,9 @@ ApplicationWindow {
             stackView.pop(null)
             clearOnBack = false
         }
+        else if (stackView.currentItem instanceof PcView && stackView.currentItem.canGoBack) {
+            stackView.currentItem.goBack()
+        }
         else {
             stackView.pop()
         }
@@ -116,6 +120,10 @@ ApplicationWindow {
             // the initial view and pushing it to the StackView
             doEarlyInit()
             push(initialView)
+            if (newWindowHostUuid) {
+                push("qrc:/gui/AppView.qml", {"computerUuid": newWindowHostUuid,
+                     "objectName": newWindowHostName, "showGames": true})
+            }
         }
 
         onCurrentItemChanged: {
@@ -126,7 +134,7 @@ ApplicationWindow {
         }
 
         Keys.onEscapePressed: {
-            if (depth > 1) {
+            if (depth > 1 || (currentItem instanceof PcView && currentItem.canGoBack)) {
                 goBack()
             }
             else {
@@ -135,7 +143,7 @@ ApplicationWindow {
         }
 
         Keys.onBackPressed: {
-            if (depth > 1) {
+            if (depth > 1 || (currentItem instanceof PcView && currentItem.canGoBack)) {
                 goBack()
             }
             else {
@@ -258,7 +266,7 @@ ApplicationWindow {
 
             NavigableToolButton {
                 // Only make the button visible if the user has navigated somewhere.
-                visible: stackView.depth > 1
+                visible: stackView.depth > 1 || (stackView.currentItem instanceof PcView && stackView.currentItem.canGoBack)
 
                 iconSource: "qrc:/res/arrow_left.svg"
 
@@ -312,6 +320,17 @@ ApplicationWindow {
                 Keys.onDownPressed: {
                     stackView.currentItem.forceActiveFocus(Qt.TabFocus)
                 }
+            }
+
+            NavigableToolButton {
+                visible: stackView.currentItem instanceof PcView
+                iconSource: "qrc:/res/folder.svg"
+                ToolTip.delay: 1000
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("New Folder")
+                Accessible.name: qsTr("New Folder")
+                onClicked: stackView.currentItem.newFolder()
+                Keys.onDownPressed: stackView.currentItem.forceActiveFocus(Qt.TabFocus)
             }
 
             NavigableToolButton {

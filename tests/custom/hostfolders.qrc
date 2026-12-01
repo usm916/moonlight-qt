@@ -1,0 +1,12 @@
+<RCC>
+  <qresource prefix="/res">
+    <file alias="folder.svg">../../app/res/folder.svg</file>
+    <file alias="desktop_windows-48px.svg">../../app/res/desktop_windows-48px.svg</file>
+    <file alias="baseline-help_outline-24px.svg">../../app/res/baseline-help_outline-24px.svg</file>
+    <file alias="baseline-error_outline-24px.svg">../../app/res/baseline-error_outline-24px.svg</file>
+    <file alias="warning_FILL1_wght300_GRAD200_opsz24.svg">../../app/res/warning_FILL1_wght300_GRAD200_opsz24.svg</file>
+    <file alias="baseline-lock-24px.svg">../../app/res/baseline-lock-24px.svg</file>
+    <file alias="play_arrow_FILL1_wght700_GRAD200_opsz48.svg">../../app/res/play_arrow_FILL1_wght700_GRAD200_opsz48.svg</file>
+    <file alias="stop_FILL1_wght700_GRAD200_opsz48.svg">../../app/res/stop_FILL1_wght700_GRAD200_opsz48.svg</file>
+  </qresource>
+</RCC>

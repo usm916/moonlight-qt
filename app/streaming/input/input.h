@@ -84,6 +84,13 @@ struct DualSenseOutputReport{
 class SdlInputHandler
 {
 public:
+    /**
+     * @brief Initialize input with a visible local cursor when remote desktop mouse mode is selected.
+     *
+     * @param prefs Stream preferences; absoluteMouseMode selects the initial cursor visibility.
+     * @param streamWidth Video stream width in pixels.
+     * @param streamHeight Video stream height in pixels.
+     */
     explicit SdlInputHandler(StreamingPreferences& prefs, int streamWidth, int streamHeight);
 
     ~SdlInputHandler();
@@ -225,7 +232,7 @@ private:
     QString m_OldIgnoreDevicesExcept;
     QStringList m_IgnoreDeviceGuids;
     StreamingPreferences::CaptureSysKeysMode m_CaptureSystemKeysMode;
-    int m_MouseCursorCapturedVisibilityState;
+    int m_MouseCursorCapturedVisibilityState; ///< Remembered cursor visibility; initially shown in desktop mode.
 
     struct {
         KeyCombo keyCombo;

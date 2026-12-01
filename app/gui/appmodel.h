@@ -27,7 +27,24 @@ public:
     // Must be called before any QAbstractListModel functions
     Q_INVOKABLE void initialize(ComputerManager* computerManager, int computerIndex, bool showHiddenGames);
 
+    /**
+     * @brief Initialize the selected host by its stable UUID.
+     *
+     * @param computerManager Host manager shared with the PC view.
+     * @param uuid Stable host identity.
+     * @param showHiddenGames Include hidden applications.
+     * @return False if the selected host disappeared.
+     */
+    Q_INVOKABLE bool initializeByUuid(ComputerManager* computerManager, QString uuid, bool showHiddenGames);
+
     Q_INVOKABLE Session* createSessionForApp(int appIndex);
+
+    /**
+     * @brief Open the selected app in an independent Moonlight process.
+     * @param appIndex Current visible app row.
+     * @return Empty on process creation, otherwise an error for the UI.
+     */
+    Q_INVOKABLE QString launchAppInNewWindow(int appIndex);
 
     Q_INVOKABLE int getDirectLaunchAppIndex();
 
@@ -56,16 +73,19 @@ signals:
     void computerLost();
 
 private:
+    /** @brief Bind the app list to the selected host, shared by CLI and UUID initialization. */
+    void initializeComputer(ComputerManager* computerManager, NvComputer* computer, bool showHiddenGames);
+
     void updateAppList(QVector<NvApp> newList);
 
     QVector<NvApp> getVisibleApps(const QVector<NvApp>& appList);
 
     bool isAppCurrentlyVisible(const NvApp& app);
 
-    NvComputer* m_Computer;
+    NvComputer* m_Computer = nullptr;
     BoxArtManager m_BoxArtManager;
     ComputerManager* m_ComputerManager;
     QVector<NvApp> m_VisibleApps, m_AllApps;
-    int m_CurrentGameId;
+    int m_CurrentGameId = 0;
     bool m_ShowHiddenGames;
 };

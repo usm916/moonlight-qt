@@ -47,7 +47,9 @@
 #include "path.h"
 #include "utils.h"
 #include "gui/computermodel.h"
+#include "gui/hostfoldermodel.h"
 #include "gui/appmodel.h"
+#include "gui/instancelauncher.h"
 #include "backend/autoupdatechecker.h"
 #include "backend/computermanager.h"
 #include "backend/systemproperties.h"
@@ -432,7 +434,19 @@ int main(int argc, char *argv[])
     QCoreApplication::setOrganizationDomain("moonlight-stream.com");
     QCoreApplication::setApplicationName("Moonlight");
 
-    if (QFile(QDir::currentPath() + "/portable.dat").exists()) {
+    // This owner outlives the application and all child settings users.
+    const auto instanceEnvironment = QProcessEnvironment::systemEnvironment();
+    QString instanceError;
+    auto instanceProfile = InstanceLauncher::initializeProfile(instanceEnvironment, instanceError);
+    if (!instanceError.isEmpty()) {
+        QTextStream(stderr) << instanceError << Qt::endl;
+        return -1;
+    }
+
+    if (instanceProfile) {
+        Path::initialize(true);
+    }
+    else if (QFile(QDir::currentPath() + "/portable.dat").exists()) {
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, QDir::currentPath());
         QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, QDir::currentPath());
@@ -446,7 +460,7 @@ int main(int argc, char *argv[])
     }
 
     // Override the default QML cache directory with the one we chose
-    if (qEnvironmentVariableIsEmpty("QML_DISK_CACHE_PATH")) {
+    if (instanceProfile || qEnvironmentVariableIsEmpty("QML_DISK_CACHE_PATH")) {
         qputenv("QML_DISK_CACHE_PATH", Path::getQmlCacheDir().toUtf8());
     }
 
@@ -931,8 +945,13 @@ int main(int argc, char *argv[])
     qputenv("SDL_VIDEO_X11_WMCLASS", "com.moonlight_stream.Moonlight");
 
     // Register our C++ types for QML
+    qmlRegisterType<HostFolderModel>("HostFolderModel", 1, 0, "HostFolderModel");
     qmlRegisterType<ComputerModel>("ComputerModel", 1, 0, "ComputerModel");
     qmlRegisterType<AppModel>("AppModel", 1, 0, "AppModel");
+    qmlRegisterSingletonType<InstanceLauncher>("InstanceLauncher", 1, 0, "InstanceLauncher",
+                                              [](QQmlEngine*, QJSEngine*) -> QObject* {
+                                                  return new InstanceLauncher();
+                                              });
     qmlRegisterUncreatableType<Session>("Session", 1, 0, "Session", "Session cannot be created from QML");
     qmlRegisterSingletonType<ComputerManager>("ComputerManager", 1, 0,
                                               "ComputerManager",
@@ -1033,6 +1052,8 @@ int main(int argc, char *argv[])
     }
 
     if (hasGUI) {
+        engine.rootContext()->setContextProperty("newWindowHostUuid", instanceProfile ? instanceEnvironment.value("MOONLIGHT_INSTANCE_HOST_UUID") : QString());
+        engine.rootContext()->setContextProperty("newWindowHostName", instanceProfile ? instanceEnvironment.value("MOONLIGHT_INSTANCE_HOST_NAME") : QString());
         engine.rootContext()->setContextProperty("initialView", initialView);
         engine.rootContext()->setContextProperty("runConfigChecks", commandLineParserResult == GlobalCommandLineParser::NormalStartRequested);
 
@@ -1070,6 +1091,15 @@ int main(int argc, char *argv[])
     // doesn't work reliably (sometimes the target file contains no text).
     fflush(stderr);
     fflush(stdout);
+#endif
+
+#ifdef LOG_TO_FILE
+    if (s_LoggerFile) {
+        s_LoggerStream.setDevice(nullptr);
+        s_LoggerFile->close();
+        delete s_LoggerFile;
+        s_LoggerFile = nullptr;
+    }
 #endif
 
     return err;
