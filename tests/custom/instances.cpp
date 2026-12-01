@@ -262,6 +262,7 @@ int main(int argc, char** argv)
 {
     QCoreApplication app(argc, argv);
     QCoreApplication::setOrganizationName("MoonlightInstanceTests");
+    QCoreApplication::setOrganizationDomain("moonlight-instance-tests.example");
     QCoreApplication::setApplicationName("Launcher");
     if (qEnvironmentVariableIsSet("MOONLIGHT_INSTANCE_SOURCE")) return childMain();
     InstancesTest test;

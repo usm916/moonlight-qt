@@ -142,9 +142,16 @@ std::unique_ptr<InstanceProfile> InstanceLauncher::initializeProfile(const QProc
         return nullptr;
     }
 
+    // Default QSettings prefers the organization domain on macOS, even in INI format.
+    auto organization = QCoreApplication::organizationName();
+#ifdef Q_OS_MACOS
+    if (!QCoreApplication::organizationDomain().isEmpty()) {
+        organization = QCoreApplication::organizationDomain();
+    }
+#endif
     // Do not redirect defaults until a complete copy has been written successfully.
-    const auto settingsPath = profile->directory().filePath(QCoreApplication::organizationName() + "/" +
-                                                QCoreApplication::applicationName() + ".ini");
+    const auto settingsPath = profile->directory().filePath(organization + "/" +
+                                                            QCoreApplication::applicationName() + ".ini");
     QSettings copy(settingsPath, QSettings::IniFormat);
     copy.setFallbacksEnabled(false);
     for (const auto& key : keys) {

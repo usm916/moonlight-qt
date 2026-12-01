@@ -8,7 +8,7 @@ Windowsの `88e5399e` を基点に、Mac統合版 `codex/macos-client-integrated
 
 `scripts/build-custom-macos.sh` で、インストール済みのQt SDKに合わせて配布アーキテクチャを決める。Homebrew Qt 6.12.0を使ったApple Silicon用の出力は `cmake-build-macos-custom-release/distribution/Moonlight-custom-macos-arm64.zip`。対象はmacOS 26以降。universal対応のQt SDKと依存ライブラリがある環境ではuniversal ZIPを作成する。ZIPはMoonlight.appのみを含み、従来と同じバンドルIDとQSettingsの識別子を使う。
 
-macOS 26.7.3のApple SiliconでQtTest 41件、解像度のDebug検査、Clipboardの共通C・ライフサイクル検査、署名と同梱ライブラリの検査が通った。実機での検証項目は下の手順を参照。
+macOS 26.7.3のApple SiliconでQtTest 41件、解像度のDebug検査、Clipboardの共通C・ライフサイクル検査、署名と同梱ライブラリの検査が通った。 Macでは別プロセスの一時INIの配置に組織ドメインを使う。これにより、登録PC・ペアリング証明書・クライアント識別子を子プロセスへ引き継げる。実機での検証項目は下の手順を参照。
 
 ## 含まれる更新
 
