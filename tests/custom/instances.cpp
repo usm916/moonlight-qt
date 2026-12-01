@@ -1,4 +1,5 @@
 #include "gui/instancelauncher.h"
+#include "settings/hostresolution.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -214,6 +215,7 @@ private slots:
         settings.setValue("fps", 60);
         settings.sync();
         const QString app = QString::fromUtf8("--Desktop \"quotes\" 日本語 & literal");
+        QVERIFY(HostResolution::save("other-host", QSize(1512, 1550)));
         QVERIFY(InstanceLauncher::openStream("other-host", app).isEmpty());
         QTRY_COMPARE(reports().size(), 2);
         QJsonObject second;
@@ -228,6 +230,9 @@ private slots:
         QCOMPARE(args.at(args.size() - 2).toString(), QString("other-host"));
         QCOMPARE(args.last().toString(), app);
         QVERIFY(args.contains("--"));
+        const auto resolutionOption = args.toVariantList().indexOf(QString("--resolution"));
+        QVERIFY(resolutionOption >= 0);
+        QCOMPARE(args.at(resolutionOption + 1).toString(), QString("1512x1550"));
         QVERIFY(args.contains("--no-quit-after"));
         QVERIFY(args.contains("--no-background-gamepad"));
         QCOMPARE(settings.value("fps").toInt(), 60);

@@ -1,4 +1,5 @@
 #include "instancelauncher.h"
+#include "settings/hostresolution.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -44,8 +45,14 @@ QString InstanceLauncher::openStream(QString uuid, QString appName)
     if (uuid.isEmpty() || appName.isEmpty()) {
         return tr("The selected application is no longer available.");
     }
-    return start({"stream", "--display-mode", "windowed", "--no-quit-after",
-                  "--no-background-gamepad", "--capture-system-keys", "never", "--", uuid, appName});
+    QStringList arguments {"stream", "--display-mode", "windowed", "--no-quit-after",
+                           "--no-background-gamepad", "--capture-system-keys", "never"};
+    const auto resolution = HostResolution::load(uuid);
+    if (resolution.isValid()) {
+        arguments << "--resolution" << QString::number(resolution.width()) + "x" + QString::number(resolution.height());
+    }
+    arguments << "--" << uuid << appName;
+    return start(arguments);
 }
 
 QString InstanceLauncher::start(QStringList arguments, QString uuid, QString name)

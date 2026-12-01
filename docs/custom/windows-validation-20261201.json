@@ -1,16 +1,16 @@
 {
   "date": "2026-12-01",
-  "scope": "Previously built Windows test binaries rerun; documentation publication does not rebuild or replace the deployed client.",
-  "last_release_build_date": "2026-11-08",
+  "scope": "PC-list patch integrated, Windows Release rebuilt, custom tests run, portable distribution updated with settings preserved.",
+  "last_release_build_date": "2026-12-01",
   "toolchain": "Qt 6.11.1 / MSVC 2022 / Windows x64",
   "product_version": "6.2.0.0",
-  "verified_distribution_exe_sha256": "cccb6d2a6d01f4000c12e573ba7f0b27204f9f9849eaf2d395ac893a6b72d384",
+  "verified_distribution_exe_sha256": "ca6047f08e0b65499e4657b0c438374c211f929a3dfcbe4d5b997f951e81c9d0",
   "native_tests": {
-    "host_folders": 20,
     "cursor": 6,
     "separate_processes": 11,
     "failed": 0,
-    "skipped": 0
+    "skipped": 0,
+    "host_folders_and_pc_list": 24
   },
   "clipboard_protocol": "passed",
   "clipboard_lifecycle_debug": "passed",
@@ -30,5 +30,7 @@
     "video_received_and_decoded": true,
     "strict_independent_fps_verified": false,
     "new_viewport_extension_used": false
-  }
+  },
+  "host_resolution_debug_assertions": "passed",
+  "real_host_desktop_launch": "not_run"
 }

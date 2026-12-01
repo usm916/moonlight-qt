@@ -1,4 +1,5 @@
 #include "session.h"
+#include "settings/hostresolution.h"
 #include "settings/streamingpreferences.h"
 #include "streaming/streamutils.h"
 #include "backend/richpresencemanager.h"
@@ -600,8 +601,10 @@ bool Session::populateDecoderProperties(SDL_Window* window)
     return true;
 }
 
-Session::Session(NvComputer* computer, NvApp& app, StreamingPreferences *preferences)
+Session::Session(NvComputer* computer, NvApp& app, StreamingPreferences* preferences, bool verifyRunningApp)
     : m_Preferences(preferences ? preferences : StreamingPreferences::get()),
+      m_HostResolution(preferences ? QSize() : HostResolution::load(computer->uuid)),
+      m_VerifyRunningApp(verifyRunningApp),
       m_IsFullScreen(m_Preferences->windowMode != StreamingPreferences::WM_WINDOWED || !WMUtils::isRunningDesktopEnvironment()),
       m_Computer(computer),
       m_App(app),
@@ -635,6 +638,7 @@ Session::~Session()
 bool Session::initialize(QQuickWindow* qtWindow)
 {
     m_QtWindow = qtWindow;
+    const QSize resolution = m_HostResolution.isValid() ? m_HostResolution : QSize(m_Preferences->width, m_Preferences->height);
 
 #ifdef Q_OS_DARWIN
     if (qEnvironmentVariableIntValue("I_WANT_BUGGY_FULLSCREEN") == 0) {
@@ -649,13 +653,13 @@ bool Session::initialize(QQuickWindow* qtWindow)
             // Check if this display has a notch (safeArea != desktopMode)
             if (desktopMode.h != safeArea.h || desktopMode.w != safeArea.w) {
                 // Check if we're trying to stream at the full native resolution (including notch)
-                if (m_Preferences->width == desktopMode.w && m_Preferences->height == desktopMode.h) {
+                if (resolution == QSize(desktopMode.w, desktopMode.h)) {
                     SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
                                 "Overriding default fullscreen mode for native fullscreen resolution");
                     shouldUseFullScreenSpaces = false;
                     break;
                 }
-                else if (m_Preferences->width == safeArea.w && m_Preferences->height == safeArea.h) {
+                else if (resolution == QSize(safeArea.w, safeArea.h)) {
                     SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
                                 "Overriding default fullscreen mode for native safe area resolution");
                     shouldUseFullScreenSpaces = true;
@@ -692,8 +696,8 @@ bool Session::initialize(QQuickWindow* qtWindow)
     SDL_StopTextInput();
 
     LiInitializeStreamConfiguration(&m_StreamConfig);
-    m_StreamConfig.width = m_Preferences->width;
-    m_StreamConfig.height = m_Preferences->height;
+    m_StreamConfig.width = resolution.width();
+    m_StreamConfig.height = resolution.height();
 
     int x, y, width, height;
     getWindowDimensions(x, y, width, height);
@@ -1617,8 +1621,12 @@ bool Session::startConnectionAsync()
 {
     // The UI should have ensured the old game was already quit
     // if we decide to stream a different game.
-    Q_ASSERT(m_Computer->currentGameId == 0 ||
-             m_Computer->currentGameId == m_App.id);
+    int runningAppId;
+    {
+        QReadLocker lock(&m_Computer->lock);
+        runningAppId = m_Computer->currentGameId;
+    }
+    Q_ASSERT(m_VerifyRunningApp || runningAppId == 0 || runningAppId == m_App.id);
 
     bool enableGameOptimizations;
     if (m_Computer->isNvidiaServerSoftware) {
@@ -1647,6 +1655,13 @@ bool Session::startConnectionAsync()
 
     try {
         NvHTTP http(m_Computer);
+        if (m_VerifyRunningApp) {
+            runningAppId = NvHTTP::getCurrentGame(http.getServerInfo(NvHTTP::NVLL_ERROR));
+            if (runningAppId != 0 && runningAppId != m_App.id) {
+                emit displayLaunchError(tr("Another app is running. Quit it before launching Desktop."));
+                return false;
+            }
+        }
         if (m_Preferences->syncClipboard) {
             try {
                 // Fetch capabilities over the paired TLS connection immediately before launch.
@@ -1666,7 +1681,7 @@ bool Session::startConnectionAsync()
                 qWarning() << "Clipboard capability query failed; sharing is disabled";
             }
         }
-        http.startApp(m_Computer->currentGameId != 0 ? "resume" : "launch",
+        http.startApp(runningAppId != 0 ? "resume" : "launch",
                       m_Computer->isNvidiaServerSoftware,
                       m_App.id, &m_StreamConfig,
                       enableGameOptimizations,

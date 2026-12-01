@@ -5,10 +5,10 @@
 | 役割 | 今回の公開先 | 主な変更 |
 | --- | --- | --- |
 | Sunshineホスト | [usm916/Sunshine: codex/windows-viewport-pointer-20261201](https://github.com/usm916/Sunshine/tree/codex/windows-viewport-pointer-20261201) | 既存の低帯域・QP詳細領域・診断を維持し、Windowsのクロップ絶対座標拡張を取り込み |
-| Moonlight Qtクライアント | [usm916/moonlight-qt: codex/host-folders](https://github.com/usm916/moonlight-qt/tree/codex/host-folders) | PCフォルダ、最終フォルダの復元、無彩色アイコン、表示修正、ローカルカーソル既定表示、別プロセス接続 |
+| Moonlight Qtクライアント | [usm916/moonlight-qt: codex/host-folders](https://github.com/usm916/moonlight-qt/tree/codex/host-folders) | PCフォルダ、最終フォルダ復元、無彩色アイコン、PC行表示・PC別解像度・Desktop、ローカルカーソル既定表示、別プロセス接続 |
 | 共通C | [ae67fe009386d536569fecc34ba156d581309b54](https://github.com/usm916/moonlight-common-c/commit/ae67fe009386d536569fecc34ba156d581309b54) | 両側の固定コミットを維持 |
 
-既定の`master`と統合用`custom/main`、macOS作業ブランチは今回の公開で変更しない。上表のWindows作業ブランチと各リポジトリの`README.custom.md`を参照する。ソース・テスト・資料・集計した検証結果を共有し、実設定、ログイン情報、証明書、秘密鍵、ペアリング、ログ、配布ZIP／実行ファイルはGitへ追加しない。
+既定の`master`と統合用`custom/main`、既存macOS作業ブランチは変更しない。Mac向け更新一式は新しい `codex/macos-client-sync-20261201` に共有する（[取り込み手順](mac-client-update-20261201.md)）。上表のWindows作業ブランチと各リポジトリの`README.custom.md`を参照する。ソース・テスト・資料・集計した検証結果を共有し、実設定、ログイン情報、証明書、秘密鍵、ペアリング、ログ、配布ZIP／実行ファイルはGitへ追加しない。
 
 ## Moonlightの操作と状態
 
@@ -30,7 +30,7 @@ Sunshineは参照コミット`760025f5053709ffc74da7ba1a789c4c55519be0`から必
 
 - Sunshine: 2026-12-01にMSYS2 UCRT64／GCC 16.2.0でRelease本体・Web UIをビルド。対象44件を含む回帰402件が成功し、失敗・スキップなし。D3D11 WARPの本番変換器で3840×2160→2560×1440の四区画を往復し、画素とフレーム情報の一致を検査した。偽入力バックエンドで9回の区画移動とクリック直前の位置を検査した。
 - Sunshineの変更行カバレッジは151/176（85.8%）。実ネットワークのRTSP・暗号化入力受信ループ・実エンコーダー経路に未実行行が残る。対応クライアントを使う実配信は未実施。常用サービスの本体は自動差し替えしていない。
-- Moonlight: Windows Releaseビルドは2026-11-08に成功。2026-12-01に既存のフォルダ/UI 20件、カーソル6件、別プロセス11件の計37件と、共通C Clipboard・Debugライフサイクル検査を再実行し、すべて成功した。この再検査では配布バイナリを作り直していない。
+- Moonlight: 2026-12-01にPC行表示・PC別解像度・Desktopを統合し、Windows Releaseビルドに成功。フォルダ/PC一覧24件、カーソル6件、別プロセス11件の計41件、解像度保存Debug assert、共通C Clipboard・Debugライフサイクル検査が成功。配布物と常用ポータブル版を更新し、既存設定ファイルの一致を確認した。Desktopの実ホスト起動・解像度交渉は未確認。
 - 2026-11-08には同じPC・同じ既存ペアリングからリモートホストへ2接続し、双方の映像受信・デコードを確認した。30／60fps要求時の受信は約12.5fpsであり、独立した実効30／60fpsの証明ではない。これは新しいクロップ座標拡張を使った接続ではない。
 - macOSの今回のWindows追加機能は、コンパイル・実機動作とも未確認。
 

@@ -11,7 +11,7 @@ import StreamingPreferences 1.0
 import SystemProperties 1.0
 import SdlGamepadKeyNavigation 1.0
 
-CenteredGridView {
+ListView {
     property ComputerModel computerModel : createModel()
 
     readonly property bool canGoBack: folderModel.currentFolder !== ""
@@ -40,12 +40,23 @@ CenteredGridView {
         stackView.push(view)
     }
 
-    id: pcGrid
+    id: pcList
     focus: true
     activeFocusOnTab: true
     topMargin: 20
     bottomMargin: 5
-    cellWidth: 310; cellHeight: 330;
+    leftMargin: 16
+    rightMargin: 16
+    spacing: 6
+    clip: true
+    readonly property var streamPresets: computerModel ? computerModel.resolutionPresets() : []
+
+    function resolutionText(size) { return size.width + " × " + size.height }
+    function showError(message) {
+        errorDialog.text = message
+        errorDialog.helpText = ""
+        errorDialog.open()
+    }
     objectName: folderModel.currentPath ? qsTr("Computers") + " / " + folderModel.currentPath : qsTr("Computers")
 
     Component.onCompleted: {
@@ -103,9 +114,10 @@ CenteredGridView {
 
     function createModel()
     {
-        var model = Qt.createQmlObject('import ComputerModel 1.0; ComputerModel {}', pcGrid, '')
+        var model = Qt.createQmlObject('import ComputerModel 1.0; ComputerModel {}', pcList, '')
         model.initialize(ComputerManager)
         model.pairingCompleted.connect(pairingComplete)
+        model.desktopLaunchFailed.connect(showError)
         model.connectionTestCompleted.connect(testConnectionDialog.connectionTestComplete)
         return model
     }
@@ -113,18 +125,18 @@ CenteredGridView {
     Row {
         anchors.centerIn: parent
         spacing: 5
-        visible: pcGrid.count === 0
+        visible: pcList.count === 0
 
         BusyIndicator {
             id: searchSpinner
-            visible: !pcGrid.canGoBack && StreamingPreferences.enableMdns
+            visible: !pcList.canGoBack && StreamingPreferences.enableMdns
             running: visible
         }
 
         Label {
             height: searchSpinner.height
             elide: Label.ElideRight
-            text: pcGrid.canGoBack ? qsTr("This folder is empty.") : StreamingPreferences.enableMdns ? qsTr("Searching for compatible hosts on your local network...")
+            text: pcList.canGoBack ? qsTr("This folder is empty.") : StreamingPreferences.enableMdns ? qsTr("Searching for compatible hosts on your local network...")
                                                   : qsTr("Automatic PC discovery is disabled. Add your PC manually.")
             font.pointSize: 20
             verticalAlignment: Text.AlignVCenter
@@ -134,60 +146,127 @@ CenteredGridView {
 
     model: folderModel
 
-    delegate: NavigableItemDelegate {
+    delegate: ItemDelegate {
+        id: pcRow
         objectName: model.isFolder ? "folderTile" : "pcTile"
-        width: 300; height: 320;
-        grid: pcGrid
+        width: pcList.width - pcList.leftMargin - pcList.rightMargin
+        height: Math.max(64, implicitHeight)
+        highlighted: pcList.activeFocus && pcList.currentItem === this
+        Accessible.name: hostName
 
         property alias pcContextMenu : pcContextMenuLoader.item
+        readonly property size savedResolution: model.isFolder ? Qt.size(0, 0) : model.streamResolution
+        readonly property string hostId: model.hostId
+        readonly property string hostName: model.name
 
-        Image {
-            id: pcIcon
-            anchors.horizontalCenter: parent.horizontalCenter
-            source: model.isFolder ? "qrc:/res/folder.svg" : "qrc:/res/desktop_windows-48px.svg"
-            sourceSize {
-                width: 200
-                height: 200
+        contentItem: RowLayout {
+            spacing: 12
+
+            Image {
+                visible: model.isFolder
+                source: "qrc:/res/folder.svg"
+                Layout.preferredWidth: 28
+                Layout.preferredHeight: 28
+                sourceSize.width: 28
+                sourceSize.height: 28
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+
+                Label {
+                    Layout.fillWidth: true
+                    text: model.name
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    visible: !model.isFolder
+                    text: model.statusUnknown ? qsTr("Checking status…") :
+                          !model.online ? qsTr("Offline") :
+                          !model.paired ? qsTr("Not paired") : qsTr("Online")
+                    font.pointSize: pcRow.font.pointSize * 0.85
+                    elide: Text.ElideRight
+                }
+            }
+
+            ComboBox {
+                id: resolutionCombo
+                objectName: "hostResolutionCombo"
+                visible: !model.isFolder
+                Layout.preferredWidth: pcList.width >= 600 ? 178 : Math.max(80, pcList.width / 4)
+                Accessible.name: qsTr("Resolution for %1").arg(pcRow.hostName)
+                textRole: "label"
+                property var choices: {
+                    const items = [{label: qsTr("Use Global Resolution"), width: 0, height: 0}]
+                    for (let size of pcList.streamPresets) {
+                        items.push({label: pcList.resolutionText(size), width: size.width, height: size.height})
+                    }
+                    items.push({label: qsTr("Custom…")})
+                    return items
+                }
+                // The model role is on the row because ComboBox has its own model.
+                property int savedIndex: {
+                    const size = pcRow.savedResolution
+                    if (size.width <= 0) {
+                        return 0
+                    }
+                    for (let i = 1; i < choices.length - 1; i++) {
+                        if (choices[i].width === size.width && choices[i].height === size.height) {
+                            return i
+                        }
+                    }
+                    return choices.length - 1
+                }
+                model: choices
+                currentIndex: savedIndex
+                onSavedIndexChanged: currentIndex = savedIndex
+                displayText: pcRow.savedResolution.width > 0 ?
+                             pcList.resolutionText(pcRow.savedResolution) : qsTr("Resolution")
+
+                onActivated: function(choiceIndex) {
+                    if (choiceIndex === choices.length - 1) {
+                        currentIndex = savedIndex
+                        customResolutionDialog.edit(pcRow.hostId, pcRow.savedResolution)
+                    } else {
+                        const selected = choices[choiceIndex]
+                        if (!computerModel.setStreamResolution(pcRow.hostId, selected.width, selected.height)) {
+                            currentIndex = savedIndex
+                        }
+                    }
+                }
+            }
+
+            Button {
+                objectName: "launchDesktopButton"
+                visible: !model.isFolder
+                text: qsTr("Desktop")
+                Accessible.name: qsTr("Launch Desktop on %1").arg(pcRow.hostName)
+                enabled: model.online && model.paired && model.serverSupported
+                onClicked: {
+                    const session = computerModel.createDesktopSession(computerModel.indexForUuid(pcRow.hostId))
+                    if (session) {
+                        const component = Qt.createComponent("StreamSegue.qml")
+                        stackView.push(component.createObject(stackView, {
+                            "appName": text, "session": session, "isResume": model.busy
+                        }))
+                    }
+                }
             }
         }
 
-        Image {
-            // TODO: Tooltip
-            id: stateIcon
-            anchors.horizontalCenter: pcIcon.horizontalCenter
-            anchors.verticalCenter: pcIcon.verticalCenter
-            anchors.verticalCenterOffset: !model.online ? -18 : -16
-            visible: !model.isFolder && !model.statusUnknown && (!model.online || !model.paired)
-            source: !model.online ? "qrc:/res/warning_FILL1_wght300_GRAD200_opsz24.svg" : "qrc:/res/baseline-lock-24px.svg"
-            sourceSize {
-                width: !model.online ? 75 : 70
-                height: !model.online ? 75 : 70
+        Keys.onDownPressed: pcList.incrementCurrentIndex()
+        Keys.onUpPressed: {
+            if (pcList.currentIndex > 0) {
+                pcList.decrementCurrentIndex()
+            } else {
+                nextItemInFocusChain(false).forceActiveFocus(Qt.TabFocus)
             }
         }
-
-        BusyIndicator {
-            id: statusUnknownSpinner
-            anchors.horizontalCenter: pcIcon.horizontalCenter
-            anchors.verticalCenter: pcIcon.verticalCenter
-            anchors.verticalCenterOffset: -15
-            width: 75
-            height: 75
-            visible: !model.isFolder && model.statusUnknown
-            running: visible
-        }
-
-        Label {
-            id: pcNameText
-            text: model.name
-
-            width: parent.width
-            anchors.top: pcIcon.bottom
-            anchors.bottom: parent.bottom
-            font.pointSize: 36
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            elide: Text.ElideRight
-        }
+        Keys.onReturnPressed: clicked()
+        Keys.onEnterPressed: clicked()
 
         Loader {
             id: pcContextMenuLoader
@@ -254,7 +333,7 @@ CenteredGridView {
                 NavigableMenuItem {
                     text: qsTr("View All Apps")
                     onTriggered: {
-                        pcGrid.openApps(model.uuid, model.name, true)
+                        pcList.openApps(model.uuid, model.name, true)
                     }
                     visible: !model.isFolder && model.online && model.paired
                 }
@@ -302,6 +381,7 @@ CenteredGridView {
         }
 
         onClicked: {
+            pcList.currentIndex = index
             if (model.isFolder) {
                 folderModel.openFolder(model.folderId)
                 return
@@ -314,7 +394,7 @@ CenteredGridView {
                 }
                 else if (model.paired) {
                     // go to game view
-                    pcGrid.openApps(model.uuid, model.name, false)
+                    pcList.openApps(model.uuid, model.name, false)
                 }
                 else {
                     var pin = computerModel.generatePinString()
@@ -370,8 +450,84 @@ CenteredGridView {
         }
     }
 
+    NavigableDialog {
+        width: Math.min(implicitWidth, Math.max(240, pcList.width - 32))
+        id: customResolutionDialog
+        objectName: "customResolutionDialog"
+        title: qsTr("Enter Custom Resolution")
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        property string hostId
+
+        function edit(id, size) {
+            hostId = id
+            widthField.text = size.width > 0 ? size.width.toString() : StreamingPreferences.width.toString()
+            heightField.text = size.height > 0 ? size.height.toString() : StreamingPreferences.height.toString()
+            open()
+        }
+
+        function updateSaveButton() {
+            const saveButton = standardButton(Dialog.Ok)
+            if (saveButton) {
+                saveButton.enabled = widthField.acceptableInput && heightField.acceptableInput
+            }
+        }
+
+        function saveIfValid() {
+            if (widthField.acceptableInput && heightField.acceptableInput) {
+                accept()
+            }
+        }
+
+        onOpened: {
+            updateSaveButton()
+            widthField.forceActiveFocus()
+            widthField.selectAll()
+        }
+
+        onAccepted: {
+            if (widthField.acceptableInput && heightField.acceptableInput) {
+                computerModel.setStreamResolution(hostId, parseInt(widthField.text, 10), parseInt(heightField.text, 10))
+            }
+        }
+
+        contentItem: RowLayout {
+            spacing: 8
+
+            TextField {
+                id: widthField
+                Layout.fillWidth: true
+                Layout.preferredWidth: 130
+                Layout.minimumWidth: 64
+                objectName: "resolutionWidth"
+                placeholderText: qsTr("Width")
+                Accessible.name: placeholderText
+                inputMethodHints: Qt.ImhDigitsOnly
+                validator: IntValidator { bottom: 256; top: 8192 }
+                onAcceptableInputChanged: customResolutionDialog.updateSaveButton()
+                onAccepted: customResolutionDialog.saveIfValid()
+            }
+
+            Label { text: "×" }
+
+            TextField {
+                id: heightField
+                Layout.fillWidth: true
+                Layout.preferredWidth: 130
+                Layout.minimumWidth: 64
+                objectName: "resolutionHeight"
+                placeholderText: qsTr("Height")
+                Accessible.name: placeholderText
+                inputMethodHints: Qt.ImhDigitsOnly
+                validator: IntValidator { bottom: 256; top: 8192 }
+                onAcceptableInputChanged: customResolutionDialog.updateSaveButton()
+                onAccepted: customResolutionDialog.saveIfValid()
+            }
+        }
+    }
+
     ErrorMessageDialog {
         id: errorDialog
+        objectName: "pcErrorDialog"
 
         // Using Setup-Guide here instead of Troubleshooting because it's likely that users
         // will arrive here by forgetting to enable GameStream or not forwarding ports.
@@ -501,7 +657,7 @@ CenteredGridView {
         property string folderId: ""
         property string parentId: ""
         title: folderId ? qsTr("Rename Folder") : qsTr("New Folder")
-        width: Math.min(implicitWidth, pcGrid.width - 32)
+        width: Math.min(implicitWidth, pcList.width - 32)
         standardButtons: Dialog.Ok | Dialog.Cancel
         onOpened: { folderNameEdit.forceActiveFocus(); folderNameEdit.selectAll() }
         onAccepted: {
@@ -551,7 +707,7 @@ CenteredGridView {
         objectName: "movePcDialog"
         property string pcUuid: ""
         title: qsTr("Move PC to Folder")
-        width: Math.min(implicitWidth, pcGrid.width - 32)
+        width: Math.min(implicitWidth, pcList.width - 32)
         standardButtons: Dialog.Ok | Dialog.Cancel
         onOpened: moveDestination.forceActiveFocus()
         onAccepted: {

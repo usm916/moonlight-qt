@@ -10,7 +10,12 @@ win32 {
     LIBS += -L$$PWD/../../libs/windows/lib/x64 -lSDL2
     DEFINES += SDL_MAIN_HANDLED
 }
-unix {
+macx {
+    INCLUDEPATH += ../../libs/mac/include ../../libs/mac/include/SDL2
+    LIBS += -L$$PWD/../../libs/mac/lib -lSDL2
+    DEFINES += SDL_MAIN_HANDLED
+}
+unix:!macx {
     CONFIG += link_pkgconfig
     PKGCONFIG += sdl2
 }

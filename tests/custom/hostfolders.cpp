@@ -1,4 +1,5 @@
 #include "gui/hostfoldermodel.h"
+#include "settings/hostresolution.h"
 
 #include <QAbstractItemModelTester>
 #include <QDir>
@@ -31,18 +32,22 @@ public:
         ServerSupported,
         Busy,
         Wakeable,
-        Details
+        Details,
+        HostId,
+        StreamResolution
     };
     Hosts()
     {
         setItemRoleNames({ { Name, "name" }, { Uuid, "uuid" }, { Online, "online" }, { Paired, "paired" },
             { StatusUnknown, "statusUnknown" }, { ServerSupported, "serverSupported" }, { Busy, "busy" },
-            { Wakeable, "wakeable" }, { Details, "details" } });
+            { Wakeable, "wakeable" }, { Details, "details" }, { HostId, "hostId" }, { StreamResolution, "streamResolution" } });
     }
     void add(QString uuid, QString name)
     {
         auto item = new QStandardItem;
         item->setData(uuid, Uuid);
+        item->setData(uuid, HostId);
+        item->setData(QSize(), StreamResolution);
         item->setData(name, Name);
         item->setData(true, Online);
         item->setData(true, Paired);
@@ -65,8 +70,23 @@ public:
     {
         add("A", "Alpha");
         add("B", "Beta");
+        item(0)->setData(HostResolution::load("A"), StreamResolution);
+        item(1)->setData(HostResolution::load("B"), StreamResolution);
     }
+    static bool desktopFailure;
     Q_INVOKABLE void initialize(QObject*) { }
+    Q_INVOKABLE QVariantList resolutionPresets() const { return {QSize(1280, 720), QSize(1920, 1080), QSize(1512, 1550), QSize(2560, 1440)}; }
+    Q_INVOKABLE bool setStreamResolution(QString uuid, int width, int height) {
+        const auto row = indexForUuid(uuid);
+        if (row < 0 || !HostResolution::save(uuid, width == 0 && height == 0 ? QSize() : QSize(width, height))) return false;
+        item(row)->setData(HostResolution::load(uuid), StreamResolution);
+        return true;
+    }
+    Q_INVOKABLE QObject* createDesktopSession(int row) {
+        if (row >= 0 && row < rowCount()) lastUuid = item(row)->data(Uuid).toString();
+        if (desktopFailure) emit desktopLaunchFailed("Another app is running");
+        return nullptr;
+    }
     Q_INVOKABLE int indexForUuid(QString uuid) const
     {
         for (int i = 0; i < rowCount(); ++i) {
@@ -103,10 +123,12 @@ public:
         }
     }
 signals:
+    void desktopLaunchFailed(QString message);
     void pairingCompleted(QVariant error);
     void connectionTestCompleted(int result, QString blockedPorts);
 };
 QString UiHosts::lastUuid;
+bool UiHosts::desktopFailure = false;
 
 /** @brief Capture the UUID selected by the production AppView without launching a stream. */
 class UiApps : public QAbstractListModel
@@ -163,9 +185,13 @@ QString UiApps::launchError;
 class UiServices : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(int width READ defaultWidth CONSTANT)
+    Q_PROPERTY(int height READ defaultHeight CONSTANT)
     Q_PROPERTY(bool enableMdns READ disabled CONSTANT)
     Q_PROPERTY(bool hasBrowser READ disabled CONSTANT)
 public:
+    int defaultWidth() const { return 1920; }
+    int defaultHeight() const { return 1080; }
     bool disabled() const
     {
         return false;
@@ -482,6 +508,138 @@ private slots:
         QTRY_VERIFY(error->property("opened").toBool());
         QCOMPARE(error->property("text").toString(), UiApps::launchError);
         UiApps::launchError.clear();
+        QVERIFY(warnings.isEmpty());
+    }
+
+    /** @brief Exercise incoming PC resolution controls inside folders without changing pairing/global settings. */
+    void productionPcListResolutionAndDesktop()
+    {
+        QTemporaryDir dir;
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        QSettings original;
+        original.setValue("uniqueid", "paired-test-client");
+        original.setValue("certificate", "synthetic-certificate");
+        original.setValue("width", 1920);
+        original.setValue("height", 1080);
+        QQmlEngine engine;
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        std::unique_ptr<QObject> root(createPcViewWindow(engine));
+        QVERIFY(root);
+        auto window = qobject_cast<QQuickWindow*>(root.get());
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto view = root->property("view").value<QObject*>();
+        view->setProperty("currentIndex", 0);
+        QVERIFY(QMetaObject::invokeMethod(view, "forceLayout"));
+        QTRY_VERIFY(view->property("currentItem").value<QQuickItem*>());
+        auto row = view->property("currentItem").value<QQuickItem*>();
+        auto combo = row->findChild<QObject*>("hostResolutionCombo");
+        QVERIFY(combo);
+        QVERIFY(QMetaObject::invokeMethod(combo, "activated", Q_ARG(int, 3)));
+        QTRY_COMPARE(HostResolution::load("A"), QSize(1512, 1550));
+        QVERIFY(!HostResolution::load("B").isValid());
+        auto folders = view->findChild<HostFolderModel*>("folderModel");
+        QVERIFY(folders);
+        const auto folder = folders->createFolder("Work");
+        QVERIFY(folders->moveComputer("B", folder));
+        QVERIFY(folders->openFolder(folder));
+        QCOMPARE(folders->rowCount(), 1);
+        view->setProperty("currentIndex", 0);
+        QVERIFY(QMetaObject::invokeMethod(view, "forceLayout"));
+        QTRY_VERIFY(view->property("currentItem").value<QQuickItem*>());
+        row = view->property("currentItem").value<QQuickItem*>();
+        QTRY_COMPARE(row->property("hostId").toString(), QString("B"));
+        combo = row->findChild<QObject*>("hostResolutionCombo");
+        QVERIFY(combo);
+        QVERIFY(QMetaObject::invokeMethod(combo, "activated", Q_ARG(int, combo->property("count").toInt() - 1)));
+        auto dialog = view->findChild<QObject*>("customResolutionDialog");
+        QVERIFY(dialog);
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        auto width = dialog->findChild<QObject*>("resolutionWidth");
+        auto height = dialog->findChild<QObject*>("resolutionHeight");
+        QVERIFY(width);
+        QVERIFY(height);
+        QCOMPARE(width->property("text").toString(), QString("1920"));
+        width->setProperty("text", "255");
+        QVERIFY(!width->property("acceptableInput").toBool());
+        QTest::keyClick(window, Qt::Key_Return);
+        QVERIFY(dialog->property("opened").toBool());
+        QVERIFY(!HostResolution::load("B").isValid());
+        width->setProperty("text", "1920");
+        height->setProperty("text", "1200");
+        QTest::keyClick(window, Qt::Key_Return);
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QCOMPARE(HostResolution::load("B"), QSize(1920, 1200));
+        QCOMPARE(HostResolution::load("A"), QSize(1512, 1550));
+        auto desktop = row->findChild<QObject*>("launchDesktopButton");
+        QVERIFY(desktop);
+        QVERIFY(desktop->property("enabled").toBool());
+        UiHosts::lastUuid.clear();
+        UiHosts::desktopFailure = true;
+        QVERIFY(QMetaObject::invokeMethod(desktop, "clicked"));
+        UiHosts::desktopFailure = false;
+        QCOMPARE(UiHosts::lastUuid, QString("B"));
+        auto error = view->findChild<QObject*>("pcErrorDialog");
+        QVERIFY(error);
+        QTRY_VERIFY(error->property("opened").toBool());
+        QCOMPARE(error->property("text").toString(), QString("Another app is running"));
+        auto source = qobject_cast<UiHosts*>(folders->sourceModel());
+        source->item(source->indexForUuid("B"))->setData(false, Hosts::Paired);
+        QTRY_VERIFY(!desktop->property("enabled").toBool());
+        QCOMPARE(original.value("uniqueid").toString(), QString("paired-test-client"));
+        QCOMPARE(original.value("certificate").toString(), QString("synthetic-certificate"));
+        QCOMPARE(original.value("width").toInt(), 1920);
+        QCOMPARE(original.value("height").toInt(), 1080);
+        QVERIFY(warnings.isEmpty());
+    }
+
+    /** @brief Include a narrow window in the row/control layout regression. */
+    void pcListRowGeometry_data()
+    {
+        QTest::addColumn<int>("windowWidth");
+        QTest::newRow("desktop") << 1000;
+        QTest::newRow("medium") << 640;
+        QTest::newRow("narrow") << 320;
+    }
+
+    /** @brief Keep the incoming row controls and custom dimensions inside their visible surfaces. */
+    void pcListRowGeometry()
+    {
+        QFETCH(int, windowWidth);
+        QTemporaryDir dir;
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        QQmlEngine engine;
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        std::unique_ptr<QObject> root(createPcViewWindow(engine));
+        QVERIFY(root);
+        auto window = qobject_cast<QQuickWindow*>(root.get());
+        window->setWidth(windowWidth);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto view = root->property("view").value<QObject*>();
+        view->setProperty("currentIndex", 0);
+        QVERIFY(QMetaObject::invokeMethod(view, "forceLayout"));
+        QTRY_VERIFY(view->property("currentItem").value<QQuickItem*>());
+        auto row = view->property("currentItem").value<QQuickItem*>();
+        QTRY_VERIFY(row->width() > 0);
+        QVERIFY(row->height() < 160);
+        auto combo = row->findChild<QQuickItem*>("hostResolutionCombo");
+        auto desktop = row->findChild<QQuickItem*>("launchDesktopButton");
+        QVERIFY(combo);
+        QVERIFY(desktop);
+        QTRY_VERIFY(desktop->width() > 0);
+        QCoreApplication::processEvents();
+        for (auto control : {combo, desktop}) {
+            const auto rect = control->mapRectToItem(row, control->boundingRect());
+            QVERIFY2(rect.left() >= -1 && rect.right() <= row->width() + 1,
+                     qPrintable(QString("Control ends at %1 in row %2").arg(rect.right()).arg(row->width())));
+        }
+        QVERIFY(QMetaObject::invokeMethod(combo, "activated", Q_ARG(int, combo->property("count").toInt() - 1)));
+        auto dialog = view->findChild<QObject*>("customResolutionDialog");
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        auto content = qvariant_cast<QQuickItem*>(dialog->property("contentItem"));
+        QVERIFY(content);
+        const auto dialogRect = content->mapRectToScene(content->boundingRect());
+        QVERIFY(dialogRect.left() >= -1);
+        QVERIFY(dialogRect.right() <= windowWidth + 1);
         QVERIFY(warnings.isEmpty());
     }
 

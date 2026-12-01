@@ -17,7 +17,9 @@ class ComputerModel : public QAbstractListModel
         StatusUnknownRole,
         ServerSupportedRole,
         UuidRole,
-        DetailsRole
+        DetailsRole,
+        HostIdRole,
+        StreamResolutionRole
     };
 
 public:
@@ -54,9 +56,17 @@ public:
 
     Q_INVOKABLE Session* createSessionForCurrentGame(int computerIndex);
 
+    /** @brief Return the incoming resolution presets in ascending pixel count. */
+    Q_INVOKABLE QVariantList resolutionPresets() const;
+    /** @brief Store or clear only the resolution override for the selected stable host ID. */
+    Q_INVOKABLE bool setStreamResolution(const QString& hostId, int width, int height);
+    /** @brief Create a Desktop session after checking the selected host and running application. */
+    Q_INVOKABLE Session* createDesktopSession(int computerIndex);
+
 signals:
     void pairingCompleted(QVariant error);
     void connectionTestCompleted(int result, QString blockedPorts);
+    void desktopLaunchFailed(QString message);
 
 private slots:
     void handleComputerStateChanged(NvComputer* computer);

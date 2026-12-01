@@ -209,6 +209,7 @@ SOURCES += \
     wm.cpp
 
 HEADERS += \
+    settings/hostresolution.h \
     SDL_compat.h \
     backend/nvaddress.h \
     backend/nvapp.h \

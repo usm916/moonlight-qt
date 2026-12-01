@@ -1,4 +1,5 @@
 #include "computermodel.h"
+#include "settings/hostresolution.h"
 
 #include <QThreadPool>
 
@@ -44,6 +45,10 @@ QVariant ComputerModel::data(const QModelIndex& index, int role) const
         return computer->state == NvComputer::CS_UNKNOWN;
     case ServerSupportedRole:
         return computer->isSupportedServerVersion;
+    case HostIdRole:
+        return computer->uuid;
+    case StreamResolutionRole:
+        return HostResolution::load(computer->uuid);
     case DetailsRole: {
         QString state, pairState;
 
@@ -114,6 +119,8 @@ QHash<int, QByteArray> ComputerModel::roleNames() const
     names[ServerSupportedRole] = "serverSupported";
     names[DetailsRole] = "details";
 
+    names[HostIdRole] = "hostId";
+    names[StreamResolutionRole] = "streamResolution";
     return names;
 }
 
@@ -129,6 +136,75 @@ int ComputerModel::indexForUuid(QString uuid) const
         }
     }
     return -1;
+}
+
+QVariantList ComputerModel::resolutionPresets() const
+{
+    // Keep presets in ascending pixel count.
+    return {QSize(1280, 720), QSize(1368, 1400), QSize(1920, 1080), QSize(1512, 1550),
+            QSize(2560, 1440), QSize(2560, 1600), QSize(1920, 2560), QSize(2560, 1920), QSize(3840, 2160)};
+}
+
+bool ComputerModel::setStreamResolution(const QString& hostId, int width, int height)
+{
+    for (int row = 0; row < m_Computers.count(); row++) {
+        if (m_Computers[row]->uuid == hostId) {
+            const QSize size = width == 0 && height == 0 ? QSize() : QSize(width, height);
+            if (!HostResolution::save(hostId, size)) {
+                return false;
+            }
+            emit dataChanged(index(row), index(row), {StreamResolutionRole});
+            return true;
+        }
+    }
+    return false;
+}
+
+Session* ComputerModel::createDesktopSession(int computerIndex)
+{
+    if (computerIndex < 0 || computerIndex >= m_Computers.count()) {
+        return nullptr;
+    }
+
+    NvComputer* computer = m_Computers[computerIndex];
+    NvApp desktop;
+    int runningAppId;
+    bool appListEmpty;
+    {
+        QReadLocker lock(&computer->lock);
+        if (computer->state != NvComputer::CS_ONLINE || computer->pairState != NvComputer::PS_PAIRED ||
+                !computer->isSupportedServerVersion) {
+            return nullptr;
+        }
+        runningAppId = computer->currentGameId;
+        appListEmpty = computer->appList.isEmpty();
+        for (const NvApp& app : std::as_const(computer->appList)) {
+            const auto name = app.name.trimmed();
+            const bool standardName = name.compare(QStringLiteral("Desktop"), Qt::CaseInsensitive) == 0;
+            if (app.id <= 0 || (!standardName && name != QStringLiteral("\u30c7\u30b9\u30af\u30c8\u30c3\u30d7"))) {
+                continue;
+            }
+            if (app.id == runningAppId) {
+                desktop = app;
+                break;
+            }
+            if (desktop.id <= 0 || standardName) {
+                desktop = app;
+            }
+        }
+    }
+
+    if (desktop.id <= 0) {
+        emit desktopLaunchFailed(appListEmpty
+                                 ? tr("The app list is unavailable. Wait for this PC to refresh, then try again.")
+                                 : tr("Add the Desktop app in Sunshine on this PC."));
+        return nullptr;
+    }
+    if (runningAppId != 0 && runningAppId != desktop.id) {
+        emit desktopLaunchFailed(tr("Another app is running. Open this PC's app list and quit it before launching Desktop."));
+        return nullptr;
+    }
+    return new Session(computer, desktop, nullptr, true);
 }
 
 Session* ComputerModel::createSessionForCurrentGame(int computerIndex)

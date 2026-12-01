@@ -1,6 +1,8 @@
 # Mac版Moonlightの開発引き継ぎ
 
-> 2026-12-01: 本書は2026-10-19の共有基点の記録。新しいWindows追加機能と公開ブランチは[Windowsカスタム版の共有状況](windows-custom-status-20261201.md)を参照する。今回のWindows機能のMacビルド・実機動作は未確認。
+> 2026-12-01: 最新のクライアント更新一式は[Mac版への取り込み手順](mac-client-update-20261201.md)と `codex/macos-client-sync-20261201` を使う。以下は共有基点の記録。
+
+> 本書は2026-10-19の共有基点の記録。新しいWindows追加機能と公開ブランチは[Windowsカスタム版の共有状況](windows-custom-status-20261201.md)を参照する。今回のWindows機能のMacビルド・実機動作は未確認。
 
 更新日：2026-10-19 JST。共有先は [usm916/moonlight-qt の custom/main](https://github.com/usm916/moonlight-qt/tree/custom/main)。Windows用のランタイム選択修正もこのブランチへ統合する。GitHubの既定ブランチがmasterでも、開発時はcustom/mainを指定する。
 

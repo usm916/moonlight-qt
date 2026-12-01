@@ -111,3 +111,11 @@ PCの右クリックメニューの`Open in New Window`で、そのPCのアプ�
 別プロセスであるため再ペアリングは不要ですが、同じSunshineへ接続した際のモニター・マウス・操作権限はホスト側で共有されます。複数起動によって個別のデスクトップや入力権限が作られることはありません。macOSでの実動作は未確認です。
 
 `tests/custom/instances.pro`は本番ランチャーで実際の子プロセスを起動し、同時起動、設定・ペアリング情報の継承、設定分離、親終了後の継続、引数の保持、一時設定の削除をDebugで検証します。QMLメニューの操作とエラー表示は既存フォルダUIテストでも検証します。
+
+## PC別の解像度とDesktop（2026-12-01）
+
+Mac側から受け取ったPC一覧パッチを取り込み、一覧を1台1行へ変更した。各行のResolutionでプリセット／Customを設定し、Desktopボタンで登録済みのデスクトップへ接続する。フォルダと別ウィンドウ接続は維持し、PC別の上書きは解像度だけを対象とする。操作・適用・検証範囲は[Windows PC一覧](docs/custom/windows-pc-list.md)を参照。
+
+## Mac版への更新一式の共有（2026-12-01）
+
+GitHubの `codex/macos-client-sync-20261201` にWindowsで統合したフォルダ・PC行表示・PC別解像度・Desktop・別プロセス・カーソル設定を共有する。[取得・既存Mac設定の維持・ビルド・実機確認](docs/custom/mac-client-update-20261201.md)を参照。`bash scripts/build-custom-macos.sh` でDebug回帰検査とuniversalアプリZIPを作る。既存のGitHub Actions `Build` のMacジョブでも今回の回帰検査を実行し、DMGを配布する。Mac実機の配信確認と新しいクロップ座標拡張へのクライアント対応は未完了。

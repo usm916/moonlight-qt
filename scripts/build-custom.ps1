@@ -73,7 +73,18 @@ if errorlevel 1 exit /b %errorlevel%
 instances-test.exe -o results.txt,txt
 set "instances_test_result=%errorlevel%"
 type results.txt
-exit /b %instances_test_result%
+if not "%instances_test_result%"=="0" exit /b %instances_test_result%
+cd ..
+if not exist host-resolution-debug mkdir host-resolution-debug
+cd host-resolution-debug
+"$qmake" "$root\tests\custom\host-resolution.pro" CONFIG+=debug CONFIG-=release
+if errorlevel 1 exit /b %errorlevel%
+nmake /nologo
+if errorlevel 1 exit /b %errorlevel%
+host-resolution-test.exe
+if errorlevel 1 exit /b %errorlevel%
+echo Host resolution assertions passed
+exit /b 0
 "@
 $launcher = Join-Path $build 'build-custom.cmd'
 Set-Content -LiteralPath $launcher -Value $commands -Encoding ascii

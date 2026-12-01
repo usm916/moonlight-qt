@@ -1,0 +1,41 @@
+name: Custom macOS update
+on:
+  push:
+    branches:
+      - codex/macos-client-sync-20261201
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: custom-macos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-and-test:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - name: Install macOS Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.11.2
+          cache: true
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@073e34d7c2ab4ae6961ed7cca690b3abd5ba5a7e
+      - name: Build and test custom client
+        run: bash scripts/build-custom-macos.sh
+      - name: Upload Mac application
+        uses: actions/upload-artifact@v6
+        with:
+          name: Moonlight-custom-macos-${{ github.sha }}
+          path: cmake-build-macos-custom-release/distribution/*
+          compression-level: 0
+          if-no-files-found: error
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: Moonlight-custom-macos-tests-${{ github.sha }}
+          path: cmake-build-macos-custom-release/test-results/*
+          if-no-files-found: warn

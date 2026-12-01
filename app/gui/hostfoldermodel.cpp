@@ -187,7 +187,8 @@ QHash<int, QByteArray> HostFolderModel::roleNames() const
 {
     return { { Name, "name" }, { Online, "online" }, { Paired, "paired" }, { Busy, "busy" }, { Wakeable, "wakeable" },
         { StatusUnknown, "statusUnknown" }, { ServerSupported, "serverSupported" }, { Details, "details" },
-        { Uuid, "uuid" }, { IsFolder, "isFolder" }, { FolderId, "folderId" } };
+        { Uuid, "uuid" }, { IsFolder, "isFolder" }, { FolderId, "folderId" },
+        { HostId, "hostId" }, { StreamResolution, "streamResolution" } };
 }
 
 QVariant HostFolderModel::data(const QModelIndex& index, int role) const
@@ -203,7 +204,7 @@ QVariant HostFolderModel::data(const QModelIndex& index, int role) const
     if (role == FolderId) {
         return entry.folder;
     }
-    if (role == Uuid) {
+    if (role == Uuid || role == HostId) {
         return entry.uuid;
     }
     if (folder) {

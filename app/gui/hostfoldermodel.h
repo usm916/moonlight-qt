@@ -177,7 +177,9 @@ private:
         Details,
         Uuid,
         IsFolder,
-        FolderId
+        FolderId,
+        HostId,
+        StreamResolution
     };
 
     /**

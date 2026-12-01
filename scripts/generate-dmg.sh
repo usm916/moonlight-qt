@@ -34,6 +34,9 @@ fi
 echo Updating dependencies
 python3 $SOURCE_ROOT/setup-deps.py
 
+echo Running custom client regression tests
+bash "$SOURCE_ROOT/scripts/build-custom-macos.sh" --tests-only || fail "Custom client tests failed!"
+
 echo Cleaning output directories
 rm -rf $BUILD_FOLDER
 rm -rf $INSTALLER_FOLDER
