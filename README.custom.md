@@ -16,6 +16,8 @@ Sunshine Customと連携するMoonlight Qtの独自版です。Windowsで動作�
 
 ## 現在の状態
 
+WindowsでiPadからの入力を受信する設計は [Windows版の入力専用受信仕様](docs/custom/windows-input-receiver.md) を参照。
+
 `feature/clipboard-text`にWindows向けテキスト同期を実装しました。既定OFFで、対応ホストの許可方向に従います。画像・ファイル転送は対象外です。Windows Releaseビルドと通信・状態管理テストは成功しました。別端末間の配信を通した往復と他OSは未検証です。
 
 共通ライブラリはホストと同じ固定コミットを使います。そのコミットには[通信仕様](moonlight-common-c/moonlight-common-c/docs/custom/clipboard-v1.md)があり、通信に関する決定はこの文書へ集約します。依存バージョンは[compatibility.json](docs/custom/compatibility.json)に記録します。
